@@ -1,0 +1,16 @@
+package com.influencer.koc.core.application.port.in;
+
+import com.influencer.koc.core.domain.model.KocProfile;
+
+import java.util.UUID;
+
+/** Đọc hồ sơ KOC. */
+public interface GetKocProfileQuery {
+
+    KocProfile getById(UUID id);
+
+    KocProfile getMine(UUID userId);
+
+    /** Search 2 giai đoạn: prefilter social (nếu có) -> filter hồ sơ (giống logic cũ). */
+    PageResult<KocProfile> search(KocSearchCriteria criteria, int page, int size);
+}

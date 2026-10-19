@@ -1,0 +1,42 @@
+package com.influencer.koc.api.web.error;
+
+import org.springframework.http.HttpStatus;
+
+/**
+ * Mã lỗi HTTP của koc-service — giữ nguyên contract cũ
+ * + KYC_001 (Bước 3): phiên KYC đã terminal → 409.
+ */
+public enum ErrorCode {
+
+    KOC_001("KOC_001", HttpStatus.NOT_FOUND, "Not Found"),
+    KOC_002("KOC_002", HttpStatus.FORBIDDEN, "Forbidden"),
+    KOC_003("KOC_003", HttpStatus.CONFLICT, "Conflict"),
+    KOC_004("KOC_004", HttpStatus.NOT_FOUND, "Not Found"),
+    KYC_001("KYC_001", HttpStatus.CONFLICT, "Conflict"),
+    REQ_001("REQ_001", HttpStatus.BAD_REQUEST, "Bad Request"),
+    REQ_002("REQ_002", HttpStatus.BAD_REQUEST, "Bad Request"),
+    REQ_003("REQ_003", HttpStatus.BAD_REQUEST, "Bad Request"),
+    SYS_001("SYS_001", HttpStatus.INTERNAL_SERVER_ERROR, "Internal Server Error");
+
+    private final String code;
+    private final HttpStatus status;
+    private final String error;
+
+    ErrorCode(String code, HttpStatus status, String error) {
+        this.code = code;
+        this.status = status;
+        this.error = error;
+    }
+
+    public String getCode() {
+        return code;
+    }
+
+    public HttpStatus getStatus() {
+        return status;
+    }
+
+    public String getError() {
+        return error;
+    }
+}

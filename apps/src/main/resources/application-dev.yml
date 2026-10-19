@@ -1,0 +1,8 @@
+# Profile dev (local demo).
+# ddl-auto: validate — Liquibase quan ly schema; Hibernate chi doi chieu.
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: validate
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml

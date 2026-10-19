@@ -1,0 +1,54 @@
+package com.influencer.koc.core.application.service;
+
+import com.influencer.koc.core.application.port.in.GetKocProfileQuery;
+import com.influencer.koc.core.application.port.in.KocSearchCriteria;
+import com.influencer.koc.core.application.port.in.PageResult;
+import com.influencer.koc.core.application.port.out.KocProfileRepositoryPort;
+import com.influencer.koc.core.application.port.out.SocialAccountRepositoryPort;
+import com.influencer.koc.core.domain.exception.KocProfileNotFoundException;
+import com.influencer.koc.core.domain.model.KocProfile;
+
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * Đọc hồ sơ KOC — search 2 giai đoạn giống hệt logic cũ:
+ * (1) có filter social -> tập kocId khớp (rỗng thì trả kết quả rỗng ngay),
+ * (2) filter hồ sơ với tập kocId (null = không prefilter).
+ */
+public class KocProfileQueryService implements GetKocProfileQuery {
+
+    private final KocProfileRepositoryPort kocProfileRepository;
+    private final SocialAccountRepositoryPort socialAccountRepository;
+
+    public KocProfileQueryService(KocProfileRepositoryPort kocProfileRepository,
+                                  SocialAccountRepositoryPort socialAccountRepository) {
+        this.kocProfileRepository = Objects.requireNonNull(kocProfileRepository, "kocProfileRepository");
+        this.socialAccountRepository = Objects.requireNonNull(socialAccountRepository, "socialAccountRepository");
+    }
+
+    @Override
+    public KocProfile getById(UUID id) {
+        return kocProfileRepository.findById(id)
+                .orElseThrow(() -> new KocProfileNotFoundException("KocProfile not found with id: '" + id + "'"));
+    }
+
+    @Override
+    public KocProfile getMine(UUID userId) {
+        return kocProfileRepository.findByUserId(userId)
+                .orElseThrow(() -> new KocProfileNotFoundException("Chưa có hồ sơ KOC — tạo trước khi dùng"));
+    }
+
+    @Override
+    public PageResult<KocProfile> search(KocSearchCriteria criteria, int page, int size) {
+        Set<UUID> kocIds = null;
+        if (criteria.hasSocialFilter()) {
+            kocIds = socialAccountRepository.findKocIdsMatching(criteria);
+            if (kocIds.isEmpty()) {
+                return PageResult.empty(page, size);
+            }
+        }
+        return kocProfileRepository.search(criteria, kocIds, page, size);
+    }
+}

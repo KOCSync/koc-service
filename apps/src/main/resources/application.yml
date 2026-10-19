@@ -1,0 +1,86 @@
+server:
+  port: 8087
+
+spring:
+  application:
+    name: koc-service
+
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/koc_db}
+    username: ${SPRING_DATASOURCE_USERNAME:influencer}
+    password: ${SPRING_DATASOURCE_PASSWORD:influencer123}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 1
+      connection-timeout: 5000
+
+  # Liquibase quan ly schema (dong bo identity/business-service).
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      # Bảng cũ (koc_profiles/social_accounts/tax_profiles) phải khớp đúng schema.
+      ddl-auto: validate
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+
+  # Multipart cho POST /kyc/verify (CCCD <=10MB/anh + selfie <=5MB — theo limit Didit).
+  servlet:
+    multipart:
+      max-file-size: 12MB
+      max-request-size: 25MB
+
+  # Giữ cấu hình như koc-service cũ (starter amqp/redis vẫn khai báo ở apps).
+  data:
+    redis:
+      host: ${SPRING_DATA_REDIS_HOST:localhost}
+      port: ${SPRING_DATA_REDIS_PORT:6379}
+
+  rabbitmq:
+    host: ${SPRING_RABBITMQ_HOST:localhost}
+    port: ${SPRING_RABBITMQ_PORT:5672}
+    username: ${SPRING_RABBITMQ_USERNAME:guest}
+    password: ${SPRING_RABBITMQ_PASSWORD:guest}
+
+app:
+  security:
+    jwk-set-uri: ${JWK_SET_URI:http://localhost:8081/.well-known/jwks.json}
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173}
+  # Internal endpoint /api/v1/internal/** (gate BR-0.1): cung gia tri
+  # INTERNAL_API_SECRET voi business-service (start-business.bat) — thieu la fail-fast.
+  internal:
+    secret: ${INTERNAL_API_SECRET:}
+  # HMAC key doi chieu CCCD khai bao (tax) vs CCCD da verify (Didit) —
+  # chi luu hash, khong luu so plaintext. Gia tri local dat trong start-koc.bat.
+  kyc:
+    document-hmac-key: ${KYC_DOCUMENT_HMAC_KEY:}
+    # kyc-service (verification domain da tach rieng) — facade goi internal.
+    base-url: ${KYC_BASE_URL:http://localhost:8088}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  # Starter amqp/redis chi khai bao (code khong dung) — health indicator
+  # goi ket noi ngay khi GET /actuator/health -> 503 khi khong co Docker.
+  health:
+    redis:
+      enabled: false
+    rabbit:
+      enabled: false
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html

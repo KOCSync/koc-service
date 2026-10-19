@@ -1,0 +1,13 @@
+dependencies {
+    api project(':core')
+
+    implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+    // Liquibase quan ly migration (dong bo voi identity/business-service)
+    implementation 'org.liquibase:liquibase-core'
+    // jakarta validation cho @ConfigurationProperties (guard DIDIT_API_KEY o buoc 2B)
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
+    // RestClient + JSON cho DiditClientAdapter (Buoc 3)
+    implementation 'org.springframework:spring-web'
+    implementation 'com.fasterxml.jackson.core:jackson-databind'
+    runtimeOnly 'org.postgresql:postgresql'
+}

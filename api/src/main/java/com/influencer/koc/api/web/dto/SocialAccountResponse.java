@@ -1,0 +1,28 @@
+package com.influencer.koc.api.web.dto;
+
+import com.influencer.koc.core.domain.model.SocialAccount;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.UUID;
+
+/** Tài khoản MXH trả về client. */
+public record SocialAccountResponse(
+        UUID id,
+        UUID kocId,
+        com.influencer.koc.core.domain.model.PlatformType platform,
+        String handle,
+        Integer followersCount,
+        BigDecimal engagementRate,
+        SocialAccount.Source source,
+        Instant verifiedAt,
+        Instant createdAt,
+        Instant updatedAt) {
+
+    public static SocialAccountResponse of(SocialAccount account) {
+        return new SocialAccountResponse(
+                account.getId(), account.getKocId(), account.getPlatform(), account.getHandle(),
+                account.getFollowersCount(), account.getEngagementRate(), account.getSource(),
+                account.getVerifiedAt(), account.getCreatedAt(), account.getUpdatedAt());
+    }
+}
