@@ -2,6 +2,9 @@ package com.influencer.koc.config;
 
 import com.influencer.koc.core.application.port.out.KocProfileRepositoryPort;
 import com.influencer.koc.core.application.port.out.SocialAccountRepositoryPort;
+import com.influencer.koc.core.application.service.InvitationManagementService;
+import com.influencer.koc.core.application.service.InvitationQueryService;
+import com.influencer.koc.core.application.service.InvitationResponseService;
 import com.influencer.koc.core.application.service.KocProfileManagementService;
 import com.influencer.koc.core.application.service.KocProfileQueryService;
 import org.springframework.context.annotation.Bean;
@@ -31,5 +34,26 @@ public class UseCaseConfig {
     KocProfileQueryService kocProfileQueryService(KocProfileRepositoryPort kocProfileRepository,
                                                   SocialAccountRepositoryPort socialAccountRepository) {
         return new KocProfileQueryService(kocProfileRepository, socialAccountRepository);
+    }
+
+    /** MOCK invitation (invitation that thuoc campaign-service chua lam). */
+    @Bean
+    InvitationQueryService invitationQueryService(Clock clock,
+                                                  KocProfileRepositoryPort kocProfiles) {
+        return new InvitationQueryService(clock, kocProfiles);
+    }
+
+    @Bean
+    InvitationResponseService invitationResponseService(InvitationQueryService invitations,
+                                                        Clock clock) {
+        return new InvitationResponseService(invitations, clock);
+    }
+
+    /** FR-06 — Business gửi / huỷ invitation (MOCK store). */
+    @Bean
+    InvitationManagementService invitationManagementService(InvitationQueryService invitations,
+                                                            KocProfileRepositoryPort kocProfiles,
+                                                            Clock clock) {
+        return new InvitationManagementService(invitations, kocProfiles, clock);
     }
 }

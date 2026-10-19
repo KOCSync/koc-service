@@ -1,6 +1,7 @@
 package com.influencer.koc.api.web.error;
 
 import com.influencer.koc.core.domain.exception.BadRequestException;
+import com.influencer.koc.core.domain.exception.InvitationNotFoundException;
 import com.influencer.koc.core.domain.exception.KocProfileAlreadyExistsException;
 import com.influencer.koc.core.domain.exception.KocProfileNotFoundException;
 import com.influencer.koc.core.domain.exception.OperationNotPermittedException;
@@ -35,6 +36,7 @@ public class GlobalExceptionHandler {
 
     static {
         STATUS_BY_EXCEPTION.put(KocProfileNotFoundException.class, ErrorCode.KOC_001);
+        STATUS_BY_EXCEPTION.put(InvitationNotFoundException.class, ErrorCode.KOC_001);
         STATUS_BY_EXCEPTION.put(OperationNotPermittedException.class, ErrorCode.KOC_002);
         STATUS_BY_EXCEPTION.put(KocProfileAlreadyExistsException.class, ErrorCode.KOC_003);
         STATUS_BY_EXCEPTION.put(BadRequestException.class, ErrorCode.REQ_003);
