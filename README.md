@@ -81,7 +81,7 @@ business-service, thiếu là fail-fast).
 
 ## Biến môi trường
 
-Repo **không có `.env.example`** — biến đọc trực tiếp từ env hoặc `application.yml`:
+Xem `.env.example` (copy thành `.env` — nằm ngoài git). Quan trọng:
 
 - `SPRING_DATASOURCE_PASSWORD` — mặc định dev `influencer123`; **bắt buộc set ở prod**.
 - `INTERNAL_API_SECRET` — secret nội bộ gọi `/api/v1/internal/**` (≥16 ký tự).
