@@ -7,6 +7,10 @@ import com.influencer.koc.core.application.service.InvitationQueryService;
 import com.influencer.koc.core.application.service.InvitationResponseService;
 import com.influencer.koc.core.application.service.KocProfileManagementService;
 import com.influencer.koc.core.application.service.KocProfileQueryService;
+import com.influencer.koc.core.application.service.SocialAccountManagementService;
+import com.influencer.koc.core.application.service.SocialAccountQueryService;
+import com.influencer.koc.infra.social.SocialOAuthProperties;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -17,6 +21,7 @@ import java.time.Clock;
  * nên được khai báo bean ở đây (khớp cách làm của identity/business hexagonal).
  */
 @Configuration
+@EnableConfigurationProperties(SocialOAuthProperties.class)
 public class UseCaseConfig {
 
     @Bean
@@ -34,6 +39,17 @@ public class UseCaseConfig {
     KocProfileQueryService kocProfileQueryService(KocProfileRepositoryPort kocProfileRepository,
                                                   SocialAccountRepositoryPort socialAccountRepository) {
         return new KocProfileQueryService(kocProfileRepository, socialAccountRepository);
+    }
+
+    @Bean
+    SocialAccountManagementService socialAccountManagementService(SocialAccountRepositoryPort repository,
+                                                                  Clock clock) {
+        return new SocialAccountManagementService(repository, clock);
+    }
+
+    @Bean
+    SocialAccountQueryService socialAccountQueryService(SocialAccountRepositoryPort repository) {
+        return new SocialAccountQueryService(repository);
     }
 
     /** MOCK invitation (invitation that thuoc campaign-service chua lam). */

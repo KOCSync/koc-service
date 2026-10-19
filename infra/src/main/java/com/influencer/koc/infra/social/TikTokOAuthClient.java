@@ -1,0 +1,127 @@
+package com.influencer.koc.infra.social;
+
+import com.influencer.koc.core.application.port.out.TikTokApiPort;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Component;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
+import org.springframework.web.client.RestClient;
+
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Gọi TikTok OAuth API — RestClient. Client key/secret lấy từ application.yml.
+ */
+@Component
+public class TikTokOAuthClient implements TikTokApiPort {
+
+    private final SocialOAuthProperties properties;
+    private final RestClient restClient;
+
+    public TikTokOAuthClient(SocialOAuthProperties properties) {
+        this.properties = properties;
+        this.restClient = RestClient.create();
+    }
+
+    @Override
+    public String buildAuthUrl(String state, String codeChallenge) {
+        return properties.authUrl()
+                + "?client_key=" + properties.clientKey()
+                + "&scope=user.info.basic,user.info.stats"
+                + "&response_type=code"
+                + "&redirect_uri=" + encode(properties.redirectUri())
+                + "&state=" + state
+                + "&code_challenge=" + codeChallenge
+                + "&code_challenge_method=S256";
+    }
+
+    @Override
+    public TikTokToken exchangeCode(String code, String codeVerifier) {
+        MultiValueMap<String, String> body = new LinkedMultiValueMap<>();
+        body.add("client_key", properties.clientKey());
+        body.add("client_secret", properties.clientSecret());
+        body.add("code", code);
+        body.add("grant_type", "authorization_code");
+        body.add("redirect_uri", properties.redirectUri());
+        body.add("code_verifier", codeVerifier);
+        return requestToken(body);
+    }
+
+    @Override
+    public TikTokToken refreshAccessToken(String refreshToken) {
+        MultiValueMap<String, String> body = new LinkedMultiValueMap<>();
+        body.add("client_key", properties.clientKey());
+        body.add("client_secret", properties.clientSecret());
+        body.add("grant_type", "refresh_token");
+        body.add("refresh_token", refreshToken);
+        return requestToken(body);
+    }
+
+    private TikTokToken requestToken(MultiValueMap<String, String> body) {
+        Map<String, Object> response = restClient.post()
+                .uri(properties.tokenUrl())
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .body(body)
+                .retrieve()
+                .body(Map.class);
+
+        if (response == null || !(response.get("access_token") instanceof String accessToken)
+                || accessToken.isBlank()) {
+            throw new IllegalStateException("Không lấy được access_token từ TikTok: " + response);
+        }
+        String refresh = response.get("refresh_token") instanceof String r && !r.isBlank() ? r : null;
+        Long expires = toLong(response.get("expires_in"));
+        return new TikTokToken(accessToken, refresh, expires);
+    }
+
+    @Override
+    public TikTokUserInfo fetchUserInfo(String accessToken) {
+        Map<String, Object> response = restClient.get()
+                .uri(properties.userInfoUrl() + "?fields=display_name,follower_count,likes_count")
+                .header("Authorization", "Bearer " + accessToken)
+                .retrieve()
+                .body(Map.class);
+
+        if (response == null || !response.containsKey("data")) {
+            throw new IllegalStateException("Không lấy được user info từ TikTok: " + response);
+        }
+
+        // Response format: {"data": {"user": {...}}} — field nằm dưới data.user.
+        @SuppressWarnings("unchecked")
+        Map<String, Object> data = (Map<String, Object>) response.get("data");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> user = data == null ? null : (Map<String, Object>) data.get("user");
+        if (user == null) {
+            throw new IllegalStateException("TikTok response thiếu data.user: " + response);
+        }
+
+        String displayName = (String) user.get("display_name");
+        Integer followerCount = toInt(user.get("follower_count"));
+        Long likesCount = toLong(user.get("likes_count"));
+
+        return new TikTokUserInfo(displayName, followerCount, likesCount);
+    }
+
+    private static String encode(String value) {
+        try {
+            return java.net.URLEncoder.encode(value, java.nio.charset.StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            return value;
+        }
+    }
+
+    private static Integer toInt(Object value) {
+        if (value == null) return null;
+        if (value instanceof Integer i) return i;
+        if (value instanceof Number n) return n.intValue();
+        return Integer.parseInt(value.toString());
+    }
+
+    private static Long toLong(Object value) {
+        if (value == null) return null;
+        if (value instanceof Long l) return l;
+        if (value instanceof Number n) return n.longValue();
+        return Long.parseLong(value.toString());
+    }
+}

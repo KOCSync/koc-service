@@ -1,0 +1,122 @@
+package com.influencer.koc.infra.persistence.entity;
+
+import com.influencer.koc.core.domain.model.PlatformType;
+import com.influencer.koc.core.domain.model.SocialAccount;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.util.UUID;
+
+/**
+ * JPA entity khớp bảng có sẵn {@code social_accounts}
+ * (không có FK constraint trong DB — adapter tự cascade khi xóa hồ sơ KOC).
+ */
+@Entity
+@Table(name = "social_accounts")
+public class SocialAccountEntity {
+
+    @Id
+    @Column(name = "id", nullable = false)
+    private UUID id;
+
+    @Column(name = "koc_id", nullable = false)
+    private UUID kocId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "platform", nullable = false)
+    private PlatformType platform;
+
+    @Column(name = "handle", nullable = false)
+    private String handle;
+
+    @Column(name = "followers_count")
+    private Integer followersCount;
+
+    @Column(name = "engagement_rate")
+    private BigDecimal engagementRate;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "source")
+    private SocialAccount.Source source;
+
+    @Column(name = "verified_at")
+    private LocalDateTime verifiedAt;
+
+    // A4 — token OAuth đã mã hóa AES (không bao giờ plaintext trong DB).
+    @Column(name = "oauth_token_encrypted")
+    private String oauthTokenEncrypted;
+
+    @Column(name = "oauth_refresh_encrypted")
+    private String oauthRefreshEncrypted;
+
+    @Column(name = "oauth_token_expires_at")
+    private LocalDateTime oauthTokenExpiresAt;
+
+    @Column(name = "created_at", nullable = false)
+    private LocalDateTime createdAt;
+
+    @Column(name = "updated_at", nullable = false)
+    private LocalDateTime updatedAt;
+
+    protected SocialAccountEntity() {
+    }
+
+    public static SocialAccountEntity from(SocialAccount account) {
+        SocialAccountEntity entity = new SocialAccountEntity();
+        entity.id = account.getId();
+        entity.kocId = account.getKocId();
+        entity.platform = account.getPlatform();
+        entity.handle = account.getHandle();
+        entity.followersCount = account.getFollowersCount();
+        entity.engagementRate = account.getEngagementRate();
+        entity.source = account.getSource();
+        entity.verifiedAt = toLocal(account.getVerifiedAt());
+        entity.oauthTokenEncrypted = account.getOauthTokenEncrypted();
+        entity.oauthRefreshEncrypted = account.getOauthRefreshEncrypted();
+        entity.oauthTokenExpiresAt = toLocal(account.getOauthTokenExpiresAt());
+        entity.createdAt = toLocal(account.getCreatedAt());
+        entity.updatedAt = toLocal(account.getUpdatedAt());
+        return entity;
+    }
+
+    /** Cập nhật entity đã nạp từ DB (giữ nguyên id/createdAt). */
+    public void apply(SocialAccount account) {
+        this.handle = account.getHandle();
+        this.followersCount = account.getFollowersCount();
+        this.engagementRate = account.getEngagementRate();
+        this.source = account.getSource();
+        this.verifiedAt = toLocal(account.getVerifiedAt());
+        this.oauthTokenEncrypted = account.getOauthTokenEncrypted();
+        this.oauthRefreshEncrypted = account.getOauthRefreshEncrypted();
+        this.oauthTokenExpiresAt = toLocal(account.getOauthTokenExpiresAt());
+        this.updatedAt = toLocal(account.getUpdatedAt());
+    }
+
+    public SocialAccount toDomain() {
+        return SocialAccount.restore(id, kocId, platform, handle, followersCount, engagementRate,
+                source,
+                verifiedAt == null ? null : verifiedAt.toInstant(ZoneOffset.UTC),
+                oauthTokenEncrypted, oauthRefreshEncrypted,
+                oauthTokenExpiresAt == null ? null : oauthTokenExpiresAt.toInstant(ZoneOffset.UTC),
+                createdAt.toInstant(ZoneOffset.UTC), updatedAt.toInstant(ZoneOffset.UTC));
+    }
+
+    private static LocalDateTime toLocal(java.time.Instant instant) {
+        return instant == null ? null : LocalDateTime.ofInstant(instant, ZoneOffset.UTC);
+    }
+
+    public UUID getId() {
+        return id;
+    }
+
+    public UUID getKocId() {
+        return kocId;
+    }
+}
