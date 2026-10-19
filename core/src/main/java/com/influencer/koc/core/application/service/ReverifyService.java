@@ -1,0 +1,94 @@
+package com.influencer.koc.core.application.service;
+
+import com.influencer.koc.core.application.port.in.ReverifyUseCase;
+import com.influencer.koc.core.application.port.out.SocialAccountRepositoryPort;
+import com.influencer.koc.core.application.port.out.TikTokApiPort;
+import com.influencer.koc.core.application.port.out.TokenCipherPort;
+import com.influencer.koc.core.domain.exception.BadRequestException;
+import com.influencer.koc.core.domain.exception.SocialAccountNotFoundException;
+import com.influencer.koc.core.domain.model.SocialAccount;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
+
+/**
+ * Re-verify định kỳ (fix A4 chống follow ảo):
+ * đọc token MÃ HÓA từ DB → access token hết hạn thì refresh → fetch số liệu
+ * mới từ TikTok → ghi lại qua applyOAuthData (source = OAUTH_TIKTOK).
+ *
+ * <p>Lỗi 1 account không chặn các account còn lại (reverifyAll thu thập errors).</p>
+ */
+public class ReverifyService implements ReverifyUseCase {
+
+    private final SocialAccountRepositoryPort accounts;
+    private final TikTokApiPort tikTokApi;
+    private final TokenCipherPort tokenCipher;
+    private final Clock clock;
+
+    public ReverifyService(SocialAccountRepositoryPort accounts,
+                           TikTokApiPort tikTokApi,
+                           TokenCipherPort tokenCipher,
+                           Clock clock) {
+        this.accounts = Objects.requireNonNull(accounts, "accounts");
+        this.tikTokApi = Objects.requireNonNull(tikTokApi, "tikTokApi");
+        this.tokenCipher = Objects.requireNonNull(tokenCipher, "tokenCipher");
+        this.clock = Objects.requireNonNull(clock, "clock");
+    }
+
+    @Override
+    public SocialAccount reverify(UUID socialAccountId) {
+        SocialAccount account = accounts.findById(socialAccountId)
+                .orElseThrow(() -> new SocialAccountNotFoundException(socialAccountId));
+
+        if (account.getOauthTokenEncrypted() == null) {
+            throw new BadRequestException("Tài khoản chưa lưu token OAuth — cần Connect TikTok lại trước khi re-verify");
+        }
+
+        Instant now = clock.instant();
+        String accessToken = tokenCipher.decrypt(account.getOauthTokenEncrypted());
+        Instant expiresAt = account.getOauthTokenExpiresAt();
+
+        boolean expired = expiresAt == null || !expiresAt.isAfter(now);
+        if (expired) {
+            if (account.getOauthRefreshEncrypted() == null) {
+                throw new BadRequestException("Token OAuth đã hết hạn và không có refresh token — cần Connect TikTok lại");
+            }
+            TikTokApiPort.TikTokToken refreshed =
+                    tikTokApi.refreshAccessToken(tokenCipher.decrypt(account.getOauthRefreshEncrypted()));
+            account.storeOAuthTokens(
+                    tokenCipher.encrypt(refreshed.accessToken()),
+                    refreshed.refreshToken() == null ? null : tokenCipher.encrypt(refreshed.refreshToken()),
+                    refreshed.expiresInSeconds() == null ? null : now.plusSeconds(refreshed.expiresInSeconds()),
+                    now);
+            accessToken = refreshed.accessToken();
+        }
+
+        TikTokApiPort.TikTokUserInfo userInfo = tikTokApi.fetchUserInfo(accessToken);
+        account.applyOAuthData(
+                userInfo.displayName(),
+                userInfo.followerCount(),
+                userInfo.engagementRate(),
+                clock.instant());
+        return accounts.save(account);
+    }
+
+    @Override
+    public ReverifyResult reverifyAll() {
+        List<SocialAccount> targets = accounts.findReverifyTargets();
+        int updated = 0;
+        List<String> errors = new ArrayList<>();
+        for (SocialAccount target : targets) {
+            try {
+                reverify(target.getId());
+                updated++;
+            } catch (Exception e) {
+                errors.add(target.getId() + ": " + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()));
+            }
+        }
+        return new ReverifyResult(targets.size(), updated, errors);
+    }
+}

@@ -7,3 +7,5 @@ databaseChangeLog:
       file: db/changelog/changes/003-create-tax-profiles.yaml
   - include:
       file: db/changelog/changes/004-add-source-to-social-accounts.yaml
+  - include:
+      file: db/changelog/changes/005-add-oauth-tokens-to-social-accounts.yaml

@@ -2,16 +2,21 @@ package com.influencer.koc.config;
 
 import com.influencer.koc.core.application.port.out.KocProfileRepositoryPort;
 import com.influencer.koc.core.application.port.out.KycGatewayPort;
+import com.influencer.koc.core.application.port.out.OAuthStateStorePort;
 import com.influencer.koc.core.application.port.out.SocialAccountRepositoryPort;
 import com.influencer.koc.core.application.port.out.TaxProfileRepositoryPort;
+import com.influencer.koc.core.application.port.out.TikTokApiPort;
+import com.influencer.koc.core.application.port.out.TokenCipherPort;
 import com.influencer.koc.core.application.service.InvitationManagementService;
 import com.influencer.koc.core.application.service.InvitationQueryService;
 import com.influencer.koc.core.application.service.InvitationResponseService;
 import com.influencer.koc.core.application.service.KocProfileManagementService;
 import com.influencer.koc.core.application.service.KocProfileQueryService;
 import com.influencer.koc.core.application.service.KycFacadeService;
+import com.influencer.koc.core.application.service.ReverifyService;
 import com.influencer.koc.core.application.service.SocialAccountManagementService;
 import com.influencer.koc.core.application.service.SocialAccountQueryService;
+import com.influencer.koc.core.application.service.SocialOAuthService;
 import com.influencer.koc.core.application.service.TaxProfileManagementService;
 import com.influencer.koc.infra.social.SocialOAuthProperties;
 import org.springframework.beans.factory.annotation.Value;
@@ -69,6 +74,25 @@ public class UseCaseConfig {
     KycFacadeService kycFacadeService(KocProfileRepositoryPort kocProfileRepository,
                                       KycGatewayPort kycGateway) {
         return new KycFacadeService(kocProfileRepository, kycGateway);
+    }
+
+    /** OAuth TikTok — fix A1: follower/engagement chỉ ghi qua OAuth; token mã hóa (A4). */
+    @Bean
+    SocialOAuthService socialOAuthService(SocialAccountRepositoryPort accounts,
+                                          OAuthStateStorePort stateStore,
+                                          TikTokApiPort tikTokApi,
+                                          TokenCipherPort tokenCipher,
+                                          Clock clock) {
+        return new SocialOAuthService(accounts, stateStore, tikTokApi, tokenCipher, clock);
+    }
+
+    /** Re-verify định kỳ chống follow ảo (fix A4). */
+    @Bean
+    ReverifyService reverifyService(SocialAccountRepositoryPort accounts,
+                                    TikTokApiPort tikTokApi,
+                                    TokenCipherPort tokenCipher,
+                                    Clock clock) {
+        return new ReverifyService(accounts, tikTokApi, tokenCipher, clock);
     }
 
     /** MOCK invitation (invitation that thuoc campaign-service chua lam). */
