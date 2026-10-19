@@ -6,7 +6,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
-/** Lô hàng mẫu + nghĩa vụ đăng bài (A5). */
+/** Lô hàng mẫu + nghĩa vụ đăng bài (A5, bước 7-11 theo doc chiến dịch). */
 public record SampleDeliveryResponse(
         UUID id,
         UUID kocId,
@@ -20,6 +20,10 @@ public record SampleDeliveryResponse(
         LocalDateTime publishDeadline,
         int completedPosts,
         String status,
+        String draftUrl,
+        LocalDateTime draftSubmittedAt,
+        LocalDateTime draftReviewedAt,
+        String draftReviewNotes,
         List<String> postUrls) {
 
     public static SampleDeliveryResponse from(SampleDelivery d) {
@@ -27,6 +31,8 @@ public record SampleDeliveryResponse(
                 d.getId(), d.getKocId(), d.getBusinessId(), d.getCampaignId(),
                 d.getProductName(), d.getRequiredPosts(), d.getCampaignDurationDays(),
                 d.getSentAt(), d.getReceivedAt(), d.getPublishDeadline(),
-                d.getCompletedPosts(), d.getStatus().name(), d.getPostUrls());
+                d.getCompletedPosts(), d.getStatus().name(),
+                d.getDraftUrl(), d.getDraftSubmittedAt(), d.getDraftReviewedAt(),
+                d.getDraftReviewNotes(), d.getPostUrls());
     }
 }

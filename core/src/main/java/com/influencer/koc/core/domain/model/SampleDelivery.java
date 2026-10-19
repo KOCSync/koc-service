@@ -11,6 +11,9 @@ import java.util.UUID;
  * A5 — Lô hàng mẫu gửi cho KOC kèm nghĩa vụ đăng bài trong chiến dịch.
  * businessId/campaignId lấy từ business khi tạo chiến dịch (không phụ thuộc
  * campaign-service). publishDeadline = receivedAt + campaignDurationDays.
+ *
+ * Luồng theo doc chiến dịch: gửi mẫu (b7) → xác nhận nhận (b8) →
+ * nộp bản nháp (b9) → duyệt bản nháp (b10) → đăng bài (b11).
  */
 public class SampleDelivery {
 
@@ -30,12 +33,20 @@ public class SampleDelivery {
     private final LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
+    /** Bước 9-10 — bản nháp. */
+    private String draftUrl;
+    private LocalDateTime draftSubmittedAt;
+    private LocalDateTime draftReviewedAt;
+    private String draftReviewNotes;
+
     private SampleDelivery(UUID id, UUID kocId, UUID businessId, UUID campaignId,
                            String productName, int requiredPosts, int campaignDurationDays,
                            LocalDateTime sentAt, LocalDateTime receivedAt,
                            LocalDateTime publishDeadline, int completedPosts,
                            SampleDeliveryStatus status, List<String> postUrls,
-                           LocalDateTime createdAt, LocalDateTime updatedAt) {
+                           LocalDateTime createdAt, LocalDateTime updatedAt,
+                           String draftUrl, LocalDateTime draftSubmittedAt,
+                           LocalDateTime draftReviewedAt, String draftReviewNotes) {
         this.id = id;
         this.kocId = kocId;
         this.businessId = businessId;
@@ -53,6 +64,10 @@ public class SampleDelivery {
         }
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
+        this.draftUrl = draftUrl;
+        this.draftSubmittedAt = draftSubmittedAt;
+        this.draftReviewedAt = draftReviewedAt;
+        this.draftReviewNotes = draftReviewNotes;
     }
 
     public static SampleDelivery create(UUID kocId, UUID businessId, UUID campaignId,
@@ -73,10 +88,10 @@ public class SampleDelivery {
         return new SampleDelivery(UUID.randomUUID(), kocId, businessId, campaignId,
                 productName.trim(), requiredPosts, campaignDurationDays,
                 now, null, null, 0, SampleDeliveryStatus.AWAITING_CONFIRMATION,
-                List.of(), now, now);
+                List.of(), now, now, null, null, null, null);
     }
 
-    /** KOC xác nhận đã nhận hàng — bắt đầu tính thời gian chiến dịch. */
+    /** KOC xác nhận đã nhận hàng (bước 8) — bắt đầu tính thời gian chiến dịch. */
     public void receive(LocalDateTime now) {
         if (status != SampleDeliveryStatus.AWAITING_CONFIRMATION) {
             throw new BadRequestException("Lô hàng không ở trạng thái chờ xác nhận nhận");
@@ -87,10 +102,42 @@ public class SampleDelivery {
         this.updatedAt = now;
     }
 
-    /** KOC báo đã đăng bài — chặn quá hạn, trùng URL; đủ bài -> FULFILLED. */
+    /** Bước 9 — KOC nộp bản nháp: IN_PROGRESS / DRAFT_CHANGES_REQUESTED -> DRAFT_SUBMITTED. */
+    public void submitDraft(String draftUrl, LocalDateTime now) {
+        if (status != SampleDeliveryStatus.IN_PROGRESS
+                && status != SampleDeliveryStatus.DRAFT_CHANGES_REQUESTED) {
+            throw new BadRequestException("Lô hàng chưa ở giai đoạn nộp bản nháp");
+        }
+        if (draftUrl == null || draftUrl.isBlank()) {
+            throw new BadRequestException("draftUrl không được để trống");
+        }
+        this.draftUrl = draftUrl.trim();
+        this.draftSubmittedAt = now;
+        this.status = SampleDeliveryStatus.DRAFT_SUBMITTED;
+        this.updatedAt = now;
+    }
+
+    /**
+     * Bước 10 — Business duyệt bản nháp:
+     * approved -> READY_TO_PUBLISH (được đăng bài),
+     * !approved -> DRAFT_CHANGES_REQUESTED (quay lại bước 9).
+     */
+    public void reviewDraft(boolean approved, String notes, LocalDateTime now) {
+        if (status != SampleDeliveryStatus.DRAFT_SUBMITTED) {
+            throw new BadRequestException("Lô hàng không ở trạng thái chờ duyệt bản nháp");
+        }
+        this.draftReviewedAt = now;
+        this.draftReviewNotes = (notes == null || notes.isBlank()) ? null : notes.trim();
+        this.status = approved ? SampleDeliveryStatus.READY_TO_PUBLISH
+                : SampleDeliveryStatus.DRAFT_CHANGES_REQUESTED;
+        this.updatedAt = now;
+    }
+
+    /** Bước 11 — KOC báo đã đăng bài (chỉ sau khi bản nháp được duyệt). */
     public void reportPost(String postUrl, LocalDateTime now) {
-        if (status != SampleDeliveryStatus.IN_PROGRESS) {
-            throw new BadRequestException("Lô hàng chưa được xác nhận nhận hoặc đã kết thúc");
+        if (status != SampleDeliveryStatus.READY_TO_PUBLISH) {
+            throw new BadRequestException(
+                    "Lô hàng chưa được duyệt bản nháp hoặc đã kết thúc");
         }
         if (postUrl == null || postUrl.isBlank()) {
             throw new BadRequestException("postUrl không được để trống");
@@ -112,7 +159,11 @@ public class SampleDelivery {
 
     /** Scheduler gọi khi quá publishDeadline mà chưa đủ bài -> BREACHED. */
     public boolean markBreached(LocalDateTime now) {
-        if (status == SampleDeliveryStatus.IN_PROGRESS
+        boolean active = status == SampleDeliveryStatus.IN_PROGRESS
+                || status == SampleDeliveryStatus.DRAFT_SUBMITTED
+                || status == SampleDeliveryStatus.DRAFT_CHANGES_REQUESTED
+                || status == SampleDeliveryStatus.READY_TO_PUBLISH;
+        if (active
                 && publishDeadline != null
                 && now.isAfter(publishDeadline)
                 && completedPosts < requiredPosts) {
@@ -130,10 +181,13 @@ public class SampleDelivery {
                                          LocalDateTime receivedAt, LocalDateTime publishDeadline,
                                          int completedPosts, SampleDeliveryStatus status,
                                          List<String> postUrls, LocalDateTime createdAt,
-                                         LocalDateTime updatedAt) {
+                                         LocalDateTime updatedAt,
+                                         String draftUrl, LocalDateTime draftSubmittedAt,
+                                         LocalDateTime draftReviewedAt, String draftReviewNotes) {
         return new SampleDelivery(id, kocId, businessId, campaignId, productName,
                 requiredPosts, campaignDurationDays, sentAt, receivedAt, publishDeadline,
-                completedPosts, status, postUrls, createdAt, updatedAt);
+                completedPosts, status, postUrls, createdAt, updatedAt,
+                draftUrl, draftSubmittedAt, draftReviewedAt, draftReviewNotes);
     }
 
     public UUID getId() {
@@ -194,5 +248,21 @@ public class SampleDelivery {
 
     public LocalDateTime getUpdatedAt() {
         return updatedAt;
+    }
+
+    public String getDraftUrl() {
+        return draftUrl;
+    }
+
+    public LocalDateTime getDraftSubmittedAt() {
+        return draftSubmittedAt;
+    }
+
+    public LocalDateTime getDraftReviewedAt() {
+        return draftReviewedAt;
+    }
+
+    public String getDraftReviewNotes() {
+        return draftReviewNotes;
     }
 }

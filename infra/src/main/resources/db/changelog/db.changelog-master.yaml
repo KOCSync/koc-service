@@ -13,3 +13,5 @@ databaseChangeLog:
       file: db/changelog/changes/006-encrypt-id-number-tax-profiles.yaml
   - include:
       file: db/changelog/changes/007-create-sample-deliveries.yaml
+  - include:
+      file: db/changelog/changes/008-add-draft-to-sample-deliveries.yaml

@@ -46,6 +46,21 @@ public class SampleDeliveryService implements ManageSampleDeliveryUseCase {
     }
 
     @Override
+    public SampleDelivery submitDraft(UUID userId, UUID id, String draftUrl) {
+        SampleDelivery delivery = requireOwned(userId, id);
+        delivery.submitDraft(draftUrl, now());
+        return repository.save(delivery);
+    }
+
+    @Override
+    public SampleDelivery reviewDraft(UUID businessUserId, UUID id, boolean approved,
+                                      String notes) {
+        SampleDelivery delivery = requireBusinessOwned(businessUserId, id);
+        delivery.reviewDraft(approved, notes, now());
+        return repository.save(delivery);
+    }
+
+    @Override
     public SampleDelivery reportPost(UUID userId, UUID id, String postUrl) {
         SampleDelivery delivery = requireOwned(userId, id);
         delivery.reportPost(postUrl, now());
@@ -85,6 +100,14 @@ public class SampleDeliveryService implements ManageSampleDeliveryUseCase {
         UUID kocId = resolveKocId(userId);
         return repository.findById(id)
                 .filter(d -> d.getKocId().equals(kocId))
+                .orElseThrow(() -> new SampleDeliveryNotFoundException(
+                        "Không tìm thấy lô hàng mẫu"));
+    }
+
+    /** Duyệt bản nháp — lô không thuộc business gọi -> 404. */
+    private SampleDelivery requireBusinessOwned(UUID businessUserId, UUID id) {
+        return repository.findById(id)
+                .filter(d -> businessUserId != null && d.getBusinessId().equals(businessUserId))
                 .orElseThrow(() -> new SampleDeliveryNotFoundException(
                         "Không tìm thấy lô hàng mẫu"));
     }

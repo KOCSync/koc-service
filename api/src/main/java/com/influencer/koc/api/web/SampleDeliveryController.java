@@ -3,7 +3,9 @@ package com.influencer.koc.api.web;
 import com.influencer.koc.api.security.TokenRoles;
 import com.influencer.koc.api.web.dto.CreateSampleDeliveryRequest;
 import com.influencer.koc.api.web.dto.ReportPostRequest;
+import com.influencer.koc.api.web.dto.ReviewDraftRequest;
 import com.influencer.koc.api.web.dto.SampleDeliveryResponse;
+import com.influencer.koc.api.web.dto.SubmitDraftRequest;
 import com.influencer.koc.core.application.port.in.ManageSampleDeliveryUseCase;
 import com.influencer.koc.core.domain.model.SampleDeliveryStatus;
 import jakarta.validation.Valid;
@@ -25,8 +27,9 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * A5 — Lô hàng mẫu chống KOC nhận hàng không đăng:
- * Business tạo -> KOC xác nhận nhận -> báo bài -> scheduler chốt BREACHED.
+ * A5 — Lô hàng mẫu (doc chiến dịch, bước 7-11):
+ * Business gửi hàng -> KOC xác nhận nhận -> KOC nộp bản nháp ->
+ * Business duyệt bản nháp -> KOC đăng bài -> scheduler chốt BREACHED.
  */
 @RestController
 @RequestMapping("/api/v1/sample-deliveries")
@@ -59,7 +62,28 @@ public class SampleDeliveryController {
                 useCase.receive(TokenRoles.userId(jwt), id));
     }
 
-    /** KOC báo 1 bài đã đăng — đủ số bài -> FULFILLED. */
+    /** Bước 9 — KOC nộp bản nháp (link). */
+    @PostMapping("/{id}/draft")
+    @PreAuthorize("hasAnyRole('KOC', 'ADMIN')")
+    public SampleDeliveryResponse submitDraft(@PathVariable UUID id,
+                                              @Valid @RequestBody SubmitDraftRequest request,
+                                              @AuthenticationPrincipal Jwt jwt) {
+        return SampleDeliveryResponse.from(
+                useCase.submitDraft(TokenRoles.userId(jwt), id, request.draftUrl()));
+    }
+
+    /** Bước 10 — Business duyệt bản nháp: APPROVED / CHANGES_REQUESTED. */
+    @PutMapping("/{id}/draft/review")
+    @PreAuthorize("hasAnyRole('BUSINESS', 'ADMIN')")
+    public SampleDeliveryResponse reviewDraft(@PathVariable UUID id,
+                                              @Valid @RequestBody ReviewDraftRequest request,
+                                              @AuthenticationPrincipal Jwt jwt) {
+        boolean approved = "APPROVED".equals(request.decision());
+        return SampleDeliveryResponse.from(
+                useCase.reviewDraft(TokenRoles.userId(jwt), id, approved, request.notes()));
+    }
+
+    /** Bước 11 — KOC báo 1 bài đã đăng (chỉ sau bản nháp được duyệt). */
     @PostMapping("/{id}/report-post")
     @PreAuthorize("hasAnyRole('KOC', 'ADMIN')")
     public SampleDeliveryResponse reportPost(@PathVariable UUID id,
@@ -87,7 +111,7 @@ public class SampleDeliveryController {
                 .toList();
     }
 
-    /** ADMIN — toàn bộ (lọc theo status: AWAITING_CONFIRMATION/IN_PROGRESS/FULFILLED/BREACHED). */
+    /** ADMIN — toàn bộ (lọc theo status — xem SampleDeliveryStatus). */
     @GetMapping
     @PreAuthorize("hasRole('ADMIN')")
     public List<SampleDeliveryResponse> listAll(

@@ -20,8 +20,17 @@ public interface ManageSampleDeliveryUseCase {
     /** Business tạo lô (businessUserId = JWT sub của business). */
     SampleDelivery create(UUID businessUserId, CreateCommand command);
 
-    /** KOC xác nhận đã nhận hàng — AWAITING_CONFIRMATION -> IN_PROGRESS. */
+    /** KOC xác nhận đã nhận hàng — AWAITING_CONFIRMATION -> IN_PROGRESS (bước 8). */
     SampleDelivery receive(UUID userId, UUID id);
+
+    /** KOC nộp bản nháp (bước 9) — IN_PROGRESS/DRAFT_CHANGES_REQUESTED -> DRAFT_SUBMITTED. */
+    SampleDelivery submitDraft(UUID userId, UUID id, String draftUrl);
+
+    /**
+     * Business duyệt bản nháp (bước 10) —
+     * approved: DRAFT_SUBMITTED -> READY_TO_PUBLISH; không: -> DRAFT_CHANGES_REQUESTED.
+     */
+    SampleDelivery reviewDraft(UUID businessUserId, UUID id, boolean approved, String notes);
 
     /** KOC báo 1 bài đã đăng — đủ bài -> FULFILLED. */
     SampleDelivery reportPost(UUID userId, UUID id, String postUrl);

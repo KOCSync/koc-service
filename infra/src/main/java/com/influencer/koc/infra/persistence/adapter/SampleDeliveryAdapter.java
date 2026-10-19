@@ -67,7 +67,12 @@ public class SampleDeliveryAdapter implements SampleDeliveryRepositoryPort {
 
     @Override
     public List<SampleDelivery> findInProgressOverdue(LocalDateTime now) {
-        return jpaRepository.findOverdue(SampleDeliveryStatus.IN_PROGRESS, now).stream()
+        return jpaRepository.findOverdue(
+                List.of(SampleDeliveryStatus.IN_PROGRESS,
+                        SampleDeliveryStatus.DRAFT_SUBMITTED,
+                        SampleDeliveryStatus.DRAFT_CHANGES_REQUESTED,
+                        SampleDeliveryStatus.READY_TO_PUBLISH),
+                now).stream()
                 .map(SampleDeliveryAdapter::toDomain)
                 .toList();
     }
@@ -87,6 +92,10 @@ public class SampleDeliveryAdapter implements SampleDeliveryRepositoryPort {
         entity.setCompletedPosts(domain.getCompletedPosts());
         entity.setStatus(domain.getStatus());
         entity.setPostUrls(joinUrls(domain.getPostUrls()));
+        entity.setDraftUrl(domain.getDraftUrl());
+        entity.setDraftSubmittedAt(domain.getDraftSubmittedAt());
+        entity.setDraftReviewedAt(domain.getDraftReviewedAt());
+        entity.setDraftReviewNotes(domain.getDraftReviewNotes());
         entity.setCreatedAt(domain.getCreatedAt());
         entity.setUpdatedAt(domain.getUpdatedAt());
         return entity;
@@ -100,7 +109,9 @@ public class SampleDeliveryAdapter implements SampleDeliveryRepositoryPort {
                 entity.getSentAt(), entity.getReceivedAt(), entity.getPublishDeadline(),
                 entity.getCompletedPosts(), entity.getStatus(),
                 splitUrls(entity.getPostUrls()),
-                entity.getCreatedAt(), entity.getUpdatedAt());
+                entity.getCreatedAt(), entity.getUpdatedAt(),
+                entity.getDraftUrl(), entity.getDraftSubmittedAt(),
+                entity.getDraftReviewedAt(), entity.getDraftReviewNotes());
     }
 
     private static String joinUrls(List<String> urls) {

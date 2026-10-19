@@ -55,8 +55,10 @@ apps  ──► api   ──► core
 | GET | `/api/v1/tax-profiles/mine` | KOC, ADMIN — CCCD trả về dạng mask `0792****78` |
 | GET | `/api/v1/tax-profiles/koc/{kocId}` | ADMIN |
 | POST | `/api/v1/sample-deliveries` | BUSINESS, ADMIN — tạo lịch giao mẫu |
-| PUT | `/api/v1/sample-deliveries/{id}/receive` | KOC, ADMIN — xác nhận đã nhận hàng |
-| POST | `/api/v1/sample-deliveries/{id}/report-post` | KOC, ADMIN — báo bài đã đăng |
+| PUT | `/api/v1/sample-deliveries/{id}/receive` | KOC, ADMIN — xác nhận đã nhận hàng (b8) |
+| POST | `/api/v1/sample-deliveries/{id}/draft` | KOC, ADMIN — nộp bản nháp (b9) |
+| PUT | `/api/v1/sample-deliveries/{id}/draft/review` | BUSINESS, ADMIN — duyệt nháp `APPROVED`/`CHANGES_REQUESTED` (b10) |
+| POST | `/api/v1/sample-deliveries/{id}/report-post` | KOC, ADMIN — báo bài đã đăng, sau khi nháp duyệt (b11) |
 | GET | `/api/v1/sample-deliveries/mine` | KOC, ADMIN |
 | GET | `/api/v1/sample-deliveries/business` | BUSINESS, ADMIN |
 | GET | `/api/v1/sample-deliveries?status=` | ADMIN |
@@ -111,9 +113,11 @@ java -jar apps/build/libs/koc-service.jar  # hoặc start-koc.bat (ngoài repo)
 ./gradlew test    # 2 unit tests: TaxProfileManagementService, DocumentHash
 ```
 
-e2e (ngoài repo, temp): sample-delivery 11/11 PASS — create → receive →
-report-post → FULFILLED; duplicate/404/400; `BREACHED` qua scheduler
-(backdate UTC + cron 1 phút).
+e2e (ngoài repo, temp): sample-delivery **24/24 PASS** — luồng 7→11 đầy đủ:
+create → receive → nộp nháp → duyệt `CHANGES_REQUESTED`/`APPROVED` → report →
+FULFILLED; chặn report khi chưa duyệt, duyệt nhầm lô 404, KOC review 403,
+decision sai 400, duplicate URL 400; BREACHED cả `IN_PROGRESS` và
+`DRAFT_SUBMITTED` (backdate UTC + cron 1 phút).
 
 ## Ghi chú thiết kế
 
@@ -127,11 +131,13 @@ report-post → FULFILLED; duplicate/404/400; `BREACHED` qua scheduler
 - **A7 — mã hóa CCCD:** cột `id_number` plaintext đã DROP; chỉ còn
   `id_number_encrypted` (AES-256-GCM, key SHA-256 của `PII_ENCRYPTION_KEY`);
   API trả mask `0792****78`; `TaxPiiBackfillRunner` mã hóa dữ liệu cũ lúc migrate.
-- **A5 — sample delivery:** `campaignId` do business tự nhập (không phụ thuộc
-  campaign-service); `publishDeadline = receivedAt + campaignDurationDays`;
-  **bắt buộc KOC `receive` trước khi `report-post`**; không có cancel/escrow/hoàn
-  hàng — chỉ `BREACHED` (reputation tính sau); KOC tự báo bài qua API (không
-  callback từ content-service).
+- **A5 — sample delivery (bước 7-11 theo doc chiến dịch):** `campaignId` do
+  business tự nhập (không phụ thuộc campaign-service); `publishDeadline =
+  receivedAt + campaignDurationDays`; **bắt buộc đúng thứ tự: KOC `receive` (b8)
+  → nộp bản nháp `POST /{id}/draft` (b9) → business duyệt
+  `PUT /{id}/draft/review` (b10 — `CHANGES_REQUESTED` thì quay lại b9) → mới được
+  `report-post` (b11)**; không có cancel/escrow/hoàn hàng — chỉ `BREACHED`
+  (reputation tính sau); KOC tự báo bài qua API (không callback content-service).
 - **Invitation là MOCK in-memory** (`ConcurrentHashMap`) — mất khi restart; sẽ
   chuyển sang DB/event cùng campaign-service.
 - **Git:** commit trên `feature/workflow` trước, gộp sang `main` khi ổn định.

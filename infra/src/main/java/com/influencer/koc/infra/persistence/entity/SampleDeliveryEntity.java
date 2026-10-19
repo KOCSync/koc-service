@@ -60,6 +60,19 @@ public class SampleDeliveryEntity {
     @Column(name = "post_urls")
     private String postUrls;
 
+    /** Bước 9-10 — bản nháp. */
+    @Column(name = "draft_url", length = 1024)
+    private String draftUrl;
+
+    @Column(name = "draft_submitted_at")
+    private LocalDateTime draftSubmittedAt;
+
+    @Column(name = "draft_reviewed_at")
+    private LocalDateTime draftReviewedAt;
+
+    @Column(name = "draft_review_notes")
+    private String draftReviewNotes;
+
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
@@ -171,6 +184,38 @@ public class SampleDeliveryEntity {
 
     public void setPostUrls(String postUrls) {
         this.postUrls = postUrls;
+    }
+
+    public String getDraftUrl() {
+        return draftUrl;
+    }
+
+    public void setDraftUrl(String draftUrl) {
+        this.draftUrl = draftUrl;
+    }
+
+    public LocalDateTime getDraftSubmittedAt() {
+        return draftSubmittedAt;
+    }
+
+    public void setDraftSubmittedAt(LocalDateTime draftSubmittedAt) {
+        this.draftSubmittedAt = draftSubmittedAt;
+    }
+
+    public LocalDateTime getDraftReviewedAt() {
+        return draftReviewedAt;
+    }
+
+    public void setDraftReviewedAt(LocalDateTime draftReviewedAt) {
+        this.draftReviewedAt = draftReviewedAt;
+    }
+
+    public String getDraftReviewNotes() {
+        return draftReviewNotes;
+    }
+
+    public void setDraftReviewNotes(String draftReviewNotes) {
+        this.draftReviewNotes = draftReviewNotes;
     }
 
     public LocalDateTime getCreatedAt() {
