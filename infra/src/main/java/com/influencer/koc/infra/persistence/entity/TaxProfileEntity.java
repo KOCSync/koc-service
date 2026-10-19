@@ -27,8 +27,12 @@ public class TaxProfileEntity {
     @Column(name = "tax_code")
     private String taxCode;
 
-    @Column(name = "id_number")
-    private String idNumber;
+    /**
+     * A7 — số CCCD LUÔN mã hóa (AES-256-GCM) trước khi lưu, không bao giờ plaintext.
+     * Cột cũ {@code id_number} (plaintext) chỉ dùng để backfill lúc migrate — không map.
+     */
+    @Column(name = "id_number_encrypted")
+    private String idNumberEncrypted;
 
     @Column(name = "tax_resident", nullable = false)
     private Boolean taxResident;
@@ -36,25 +40,29 @@ public class TaxProfileEntity {
     protected TaxProfileEntity() {
     }
 
-    public static TaxProfileEntity from(TaxProfile taxProfile) {
+    public static TaxProfileEntity from(TaxProfile taxProfile, String idNumberEncrypted) {
         TaxProfileEntity entity = new TaxProfileEntity();
         entity.id = taxProfile.getId();
         entity.kocId = taxProfile.getKocId();
         entity.taxCode = taxProfile.getTaxCode();
-        entity.idNumber = taxProfile.getIdNumber();
+        entity.idNumberEncrypted = idNumberEncrypted;
         entity.taxResident = taxProfile.getTaxResident();
         return entity;
     }
 
     /** Cập nhật entity đã nạp từ DB (giữ nguyên id). */
-    public void apply(TaxProfile taxProfile) {
+    public void apply(TaxProfile taxProfile, String idNumberEncrypted) {
         this.taxCode = taxProfile.getTaxCode();
-        this.idNumber = taxProfile.getIdNumber();
+        this.idNumberEncrypted = idNumberEncrypted;
         this.taxResident = taxProfile.getTaxResident();
     }
 
-    public TaxProfile toDomain() {
+    public TaxProfile toDomain(String idNumber) {
         return TaxProfile.restore(id, kocId, taxCode, idNumber, taxResident);
+    }
+
+    public String getIdNumberEncrypted() {
+        return idNumberEncrypted;
     }
 
     public UUID getId() {

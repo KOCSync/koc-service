@@ -54,6 +54,8 @@ app:
     # AES key cho token OAuth TikTok (A4) — DB chi luu ciphertext, khong luu plaintext.
     # Prod bat buoc set env OAUTH_TOKEN_KEY (doan string tuy y — SHA-256 thanh key AES-256).
     oauth-token-key: ${OAUTH_TOKEN_KEY:dev-only-oauth-token-key-set-OAUTH_TOKEN_KEY-in-prod}
+    # AES key cho số CCCD (A7) — bảng tax_profiles chỉ lưu ciphertext, cột id_number plaintext đã drop.
+    pii-key: ${PII_ENCRYPTION_KEY:dev-only-pii-encryption-key-set-PII_ENCRYPTION_KEY-in-prod}
   # Internal endpoint /api/v1/internal/** (gate BR-0.1): cung gia tri
   # INTERNAL_API_SECRET voi business-service (start-business.bat) — thieu la fail-fast.
   internal:
