@@ -11,3 +11,5 @@ databaseChangeLog:
       file: db/changelog/changes/005-add-oauth-tokens-to-social-accounts.yaml
   - include:
       file: db/changelog/changes/006-encrypt-id-number-tax-profiles.yaml
+  - include:
+      file: db/changelog/changes/007-create-sample-deliveries.yaml

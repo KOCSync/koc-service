@@ -11,6 +11,7 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
     implementation 'org.springframework.boot:spring-boot-starter-amqp'
     implementation 'org.springframework.boot:spring-boot-starter-data-redis'
+    // JdbcTemplate cho TaxPiiBackfillRunner (A7 backfill CCCD)
     implementation 'org.springframework:spring-jdbc'
 
     testImplementation 'org.springframework.boot:spring-boot-starter-test'

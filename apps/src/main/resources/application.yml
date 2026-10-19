@@ -54,7 +54,7 @@ app:
     # AES key cho token OAuth TikTok (A4) — DB chi luu ciphertext, khong luu plaintext.
     # Prod bat buoc set env OAUTH_TOKEN_KEY (doan string tuy y — SHA-256 thanh key AES-256).
     oauth-token-key: ${OAUTH_TOKEN_KEY:dev-only-oauth-token-key-set-OAUTH_TOKEN_KEY-in-prod}
-    # AES key cho số CCCD (A7) — bảng tax_profiles chỉ lưu ciphertext, cột id_number plaintext đã drop.
+    # AES key cho PII — so CCCD tax_profiles.id_number (A7) — RIENG voi OAuth key.
     pii-key: ${PII_ENCRYPTION_KEY:dev-only-pii-encryption-key-set-PII_ENCRYPTION_KEY-in-prod}
   # Internal endpoint /api/v1/internal/** (gate BR-0.1): cung gia tri
   # INTERNAL_API_SECRET voi business-service (start-business.bat) — thieu la fail-fast.
@@ -66,6 +66,9 @@ app:
     document-hmac-key: ${KYC_DOCUMENT_HMAC_KEY:}
     # kyc-service (verification domain da tach rieng) — facade goi internal.
     base-url: ${KYC_BASE_URL:http://localhost:8088}
+  # A5 — chot BREACHED cho lo hang mau qua han chua du bai (6h/luc).
+  sample-delivery:
+    check-cron: ${SAMPLE_DELIVERY_CHECK_CRON:0 0 */6 * * *}
 
 # Re-verify dinh ky (A4) — 6h/lan (cron: phut 0, moi 6 gio).
 oauth:
