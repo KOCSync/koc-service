@@ -1,15 +1,20 @@
 package com.influencer.koc.config;
 
 import com.influencer.koc.core.application.port.out.KocProfileRepositoryPort;
+import com.influencer.koc.core.application.port.out.KycGatewayPort;
 import com.influencer.koc.core.application.port.out.SocialAccountRepositoryPort;
+import com.influencer.koc.core.application.port.out.TaxProfileRepositoryPort;
 import com.influencer.koc.core.application.service.InvitationManagementService;
 import com.influencer.koc.core.application.service.InvitationQueryService;
 import com.influencer.koc.core.application.service.InvitationResponseService;
 import com.influencer.koc.core.application.service.KocProfileManagementService;
 import com.influencer.koc.core.application.service.KocProfileQueryService;
+import com.influencer.koc.core.application.service.KycFacadeService;
 import com.influencer.koc.core.application.service.SocialAccountManagementService;
 import com.influencer.koc.core.application.service.SocialAccountQueryService;
+import com.influencer.koc.core.application.service.TaxProfileManagementService;
 import com.influencer.koc.infra.social.SocialOAuthProperties;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -50,6 +55,20 @@ public class UseCaseConfig {
     @Bean
     SocialAccountQueryService socialAccountQueryService(SocialAccountRepositoryPort repository) {
         return new SocialAccountQueryService(repository);
+    }
+
+    @Bean
+    TaxProfileManagementService taxProfileManagementService(TaxProfileRepositoryPort repository,
+                                                            KycGatewayPort kycGateway,
+                                                            @Value("${app.kyc.document-hmac-key:}")
+                                                            String documentHmacKey) {
+        return new TaxProfileManagementService(repository, kycGateway, documentHmacKey);
+    }
+
+    @Bean
+    KycFacadeService kycFacadeService(KocProfileRepositoryPort kocProfileRepository,
+                                      KycGatewayPort kycGateway) {
+        return new KycFacadeService(kocProfileRepository, kycGateway);
     }
 
     /** MOCK invitation (invitation that thuoc campaign-service chua lam). */

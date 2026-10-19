@@ -4,8 +4,10 @@ import com.influencer.koc.core.domain.exception.BadRequestException;
 import com.influencer.koc.core.domain.exception.InvitationNotFoundException;
 import com.influencer.koc.core.domain.exception.KocProfileAlreadyExistsException;
 import com.influencer.koc.core.domain.exception.KocProfileNotFoundException;
+import com.influencer.koc.core.domain.exception.KycGatewayException;
 import com.influencer.koc.core.domain.exception.OperationNotPermittedException;
 import com.influencer.koc.core.domain.exception.SocialAccountNotFoundException;
+import com.influencer.koc.core.domain.exception.TaxProfileNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -38,6 +40,7 @@ public class GlobalExceptionHandler {
     static {
         STATUS_BY_EXCEPTION.put(KocProfileNotFoundException.class, ErrorCode.KOC_001);
         STATUS_BY_EXCEPTION.put(InvitationNotFoundException.class, ErrorCode.KOC_001);
+        STATUS_BY_EXCEPTION.put(TaxProfileNotFoundException.class, ErrorCode.KOC_001);
         STATUS_BY_EXCEPTION.put(OperationNotPermittedException.class, ErrorCode.KOC_002);
         STATUS_BY_EXCEPTION.put(KocProfileAlreadyExistsException.class, ErrorCode.KOC_003);
         STATUS_BY_EXCEPTION.put(SocialAccountNotFoundException.class, ErrorCode.KOC_004);
@@ -69,6 +72,26 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<ErrorResponse> handleApi(ApiException ex) {
         return build(ex.getErrorCode(), ex.getMessage(), null);
+    }
+
+    /** Lỗi từ kyc-service — giữ nguyên mã lỗi remote (409 KYC_001, 404, 403, ...). */
+    @ExceptionHandler(KycGatewayException.class)
+    public ResponseEntity<ErrorResponse> handleKycGateway(KycGatewayException ex) {
+        ErrorCode errorCode = switch (ex.getRemoteCode() == null ? "" : ex.getRemoteCode()) {
+            case "KYC_001" -> ErrorCode.KYC_001;
+            case "KOC_001" -> ErrorCode.KOC_001;
+            case "KOC_002" -> ErrorCode.KOC_002;
+            case "KOC_003" -> ErrorCode.KOC_003;
+            case "REQ_003" -> ErrorCode.REQ_003;
+            default -> switch (ex.getHttpStatus() == null ? 0 : ex.getHttpStatus()) {
+                case 400 -> ErrorCode.REQ_003;
+                case 403 -> ErrorCode.KOC_002;
+                case 404 -> ErrorCode.KOC_001;
+                case 409 -> ErrorCode.KYC_001;
+                default -> ErrorCode.SYS_001;
+            };
+        };
+        return build(errorCode, ex.getMessage(), null);
     }
 
     @ExceptionHandler(Throwable.class)

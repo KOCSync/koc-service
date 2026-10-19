@@ -4,4 +4,6 @@ databaseChangeLog:
   - include:
       file: db/changelog/changes/002-create-social-accounts.yaml
   - include:
+      file: db/changelog/changes/003-create-tax-profiles.yaml
+  - include:
       file: db/changelog/changes/004-add-source-to-social-accounts.yaml
