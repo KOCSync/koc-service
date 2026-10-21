@@ -6,7 +6,6 @@ import com.influencer.koc.core.domain.exception.KocProfileAlreadyExistsException
 import com.influencer.koc.core.domain.exception.KocProfileNotFoundException;
 import com.influencer.koc.core.domain.exception.KycGatewayException;
 import com.influencer.koc.core.domain.exception.OperationNotPermittedException;
-import com.influencer.koc.core.domain.exception.SampleDeliveryNotFoundException;
 import com.influencer.koc.core.domain.exception.SocialAccountNotFoundException;
 import com.influencer.koc.core.domain.exception.TaxProfileNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -42,7 +41,6 @@ public class GlobalExceptionHandler {
         STATUS_BY_EXCEPTION.put(KocProfileNotFoundException.class, ErrorCode.KOC_001);
         STATUS_BY_EXCEPTION.put(InvitationNotFoundException.class, ErrorCode.KOC_001);
         STATUS_BY_EXCEPTION.put(TaxProfileNotFoundException.class, ErrorCode.KOC_001);
-        STATUS_BY_EXCEPTION.put(SampleDeliveryNotFoundException.class, ErrorCode.KOC_001);
         STATUS_BY_EXCEPTION.put(OperationNotPermittedException.class, ErrorCode.KOC_002);
         STATUS_BY_EXCEPTION.put(KocProfileAlreadyExistsException.class, ErrorCode.KOC_003);
         STATUS_BY_EXCEPTION.put(SocialAccountNotFoundException.class, ErrorCode.KOC_004);

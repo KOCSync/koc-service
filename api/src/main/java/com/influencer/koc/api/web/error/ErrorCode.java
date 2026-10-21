@@ -12,6 +12,7 @@ public enum ErrorCode {
     KOC_002("KOC_002", HttpStatus.FORBIDDEN, "Forbidden"),
     KOC_003("KOC_003", HttpStatus.CONFLICT, "Conflict"),
     KOC_004("KOC_004", HttpStatus.NOT_FOUND, "Not Found"),
+    KOC_005("KOC_005", HttpStatus.GONE, "Gone"),
     KYC_001("KYC_001", HttpStatus.CONFLICT, "Conflict"),
     REQ_001("REQ_001", HttpStatus.BAD_REQUEST, "Bad Request"),
     REQ_002("REQ_002", HttpStatus.BAD_REQUEST, "Bad Request"),

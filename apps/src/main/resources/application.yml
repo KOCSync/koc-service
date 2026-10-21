@@ -66,9 +66,7 @@ app:
     document-hmac-key: ${KYC_DOCUMENT_HMAC_KEY:}
     # kyc-service (verification domain da tach rieng) — facade goi internal.
     base-url: ${KYC_BASE_URL:http://localhost:8088}
-  # A5 — chot BREACHED cho lo hang mau qua han chua du bai (6h/luc).
-  sample-delivery:
-    check-cron: ${SAMPLE_DELIVERY_CHECK_CRON:0 0 */6 * * *}
+  # A5 sample-delivery scheduler da xoa (migrate sang content-service — ObligationBreachScheduler).
 
 # Re-verify dinh ky (A4) — 6h/lan (cron: phut 0, moi 6 gio).
 oauth:

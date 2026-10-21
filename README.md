@@ -4,6 +4,23 @@ Hồ sơ KOC (influencer), tài khoản mạng xã hội + OAuth TikTok, KYC CCC
 invitation và luồng giao mẫu (sample delivery) cho nền tảng AI-Powered Influencer
 Marketing — Spring Boot 3.5.3 · JDK 21 · PostgreSQL · hexagonal 4 module.
 
+> ⚠️ **DEPRECATED — `/api/v1/sample-deliveries`**: đã chuyển sang **content-service (8090)**.
+> Mọi endpoint trả **410 Gone** + header `Deprecation: true` + `Link` trỏ endpoint thay thế:
+>
+> | koc (đã 410) | content-service (thay thế) |
+> |---|---|
+> | `POST /api/v1/sample-deliveries` | `POST /api/v1/sample-shipments` |
+> | `PUT /{id}/receive` | `PUT /api/v1/sample-shipments/{id}/deliver` |
+> | `POST /{id}/draft` | `POST /api/v1/content-drafts` |
+> | `PUT /{id}/draft/review` | `PUT /api/v1/content-drafts/{id}/review` |
+> | `POST /{id}/report-post` | `POST /api/v1/published-posts` → `POST /{id}/confirm-publish` |
+> | `GET /mine` | `GET /api/v1/sample-shipments/mine` |
+> | `GET /business`, `GET /` | `GET /api/v1/sample-shipments` |
+>
+> Deadline/đếm bài/BREACHED giờ là `publishing_obligations` trên content-service
+> (`GET /api/v1/obligations/mine`). Code + bảng `sample_deliveries` sẽ bị xoá
+> sau khi clients đã chuyển hẳn.
+
 > **Invitation là MOCK in-memory** (chưa có DB) — chờ campaign-service hoàn thiện
 > (theo ERD Data Dictionary, FR-06).
 
@@ -17,10 +34,10 @@ apps  ──► api   ──► core
 
 | Module  | Vai trò | Nội dung |
 |---------|---------|----------|
-| `core`  | Domain + application | `KocProfile`, `SocialAccount`, `TaxProfile`, `SampleDelivery`; use case (`port.in`), port outbound (`port.out`), `KocProfileManagementService`, `SocialOAuthService`, `ReverifyService`, `TaxProfileManagementService`, `KycFacadeService`, `SampleDeliveryService`. **Pure Java** — không phụ thuộc framework |
-| `api`   | Inbound adapter | 9 REST controllers, DTO, `GlobalExceptionHandler` (ProblemDetail), `SecurityConfig` (resource server JWKS + RBAC) |
-| `infra` | Outbound adapter | JPA/PostgreSQL, Liquibase changelog 001–007, OAuth TikTok (`TikTokOAuthClient`, `OAuthStateService`), mã hóa token/CCCD (`AesTokenCipher`, `AesPiiCipher`), gọi kyc-service (`KycServiceAdapter`) |
-| `apps`  | Bootstrap | `KocServiceApplication`, wiring bean (`UseCaseConfig`), scheduler (`ReverifyScheduler`, `InvitationExpiryScheduler`, `SampleDeliveryScheduler`, `TaxPiiBackfillRunner`), `application.yml` |
+| `core`  | Domain + application | `KocProfile`, `SocialAccount`, `TaxProfile`; use case (`port.in`), port outbound (`port.out`), `KocProfileManagementService`, `SocialOAuthService`, `ReverifyService`, `TaxProfileManagementService`, `KycFacadeService`. **Pure Java** — không phụ thuộc framework |
+| `api`   | Inbound adapter | 8 REST controllers, DTO, `GlobalExceptionHandler` (ProblemDetail), `SecurityConfig` (resource server JWKS + RBAC) |
+| `infra` | Outbound adapter | JPA/PostgreSQL, Liquibase changelog 001–009 (007–008 tạo bảng sample_deliveries, **009 đã drop** — A5 chuyển sang content-service), OAuth TikTok (`TikTokOAuthClient`, `OAuthStateService`), mã hóa token/CCCD (`AesTokenCipher`, `AesPiiCipher`), gọi kyc-service (`KycServiceAdapter`) |
+| `apps`  | Bootstrap | `KocServiceApplication`, wiring bean (`UseCaseConfig`), scheduler (`ReverifyScheduler`, `InvitationExpiryScheduler`, `TaxPiiBackfillRunner`), `application.yml` |
 
 `api` và `infra` không thấy nhau; chiều phụ thuộc được Gradle ép ở compile-time.
 
@@ -78,8 +95,12 @@ business-service, thiếu là fail-fast).
 |---|---|---|
 | `ReverifyScheduler` — re-verify OAuth, chống follow ảo (A4) | 6h/lần | `OAUTH_REVERIFY_CRON` |
 | `InvitationExpiryScheduler` — đóng invitation quá hạn | 6h/lần | — |
-| `SampleDeliveryScheduler` — chốt `BREACHED` khi qua hạn chưa đủ bài (A5) | 6h/lần | `SAMPLE_DELIVERY_CHECK_CRON` |
 | `TaxPiiBackfillRunner` — mã hóa CCCD plaintext cũ lúc migrate (A7) | 1 lần khi khởi động | idempotent, bỏ qua nếu cột cũ đã drop |
+
+> A5 sample-delivery **đã chuyển hẳn sang content-service**
+> (`sample-shipments` + `publishing-obligations` + `ObligationBreachScheduler`);
+> bảng `sample_deliveries` drop bởi changeset 009, endpoint cũ trả 410 trong bản
+> deprecation trước Phase 4.
 
 ## Biến môi trường
 
@@ -92,7 +113,7 @@ Xem `.env.example` (copy thành `.env` — nằm ngoài git). Quan trọng:
 - `TIKTOK_CLIENT_KEY` / `TIKTOK_CLIENT_SECRET` / `TIKTOK_REDIRECT_URI` — app OAuth TikTok.
 - `OAUTH_TOKEN_KEY` — mã hóa token OAuth (A4). **Prod bắt buộc set** (chuỗi tự chọn, SHA-256 → key AES-256).
 - `PII_ENCRYPTION_KEY` — mã hóa số CCCD (A7). **Prod bắt buộc set**.
-- `OAUTH_REVERIFY_CRON`, `SAMPLE_DELIVERY_CHECK_CRON` — đổi tần suất cron.
+- `OAUTH_REVERIFY_CRON` — đổi tần suất cron.
 - `JWK_SET_URI`, `CORS_ALLOWED_ORIGINS` — JWKS identity + CORS.
 - `SPRING_DATA_REDIS_*`, `SPRING_RABBITMQ_*` — starter khai báo trong apps (code chưa dùng; health indicator đã tắt).
 
@@ -113,11 +134,11 @@ java -jar apps/build/libs/koc-service.jar  # hoặc start-koc.bat (ngoài repo)
 ./gradlew test    # 2 unit tests: TaxProfileManagementService, DocumentHash
 ```
 
-e2e (ngoài repo, temp): sample-delivery **24/24 PASS** — luồng 7→11 đầy đủ:
+e2e (ngoài repo, temp, **trước migrate**): sample-delivery **24/24 PASS** — luồng 7→11 đầy đủ:
 create → receive → nộp nháp → duyệt `CHANGES_REQUESTED`/`APPROVED` → report →
 FULFILLED; chặn report khi chưa duyệt, duyệt nhầm lô 404, KOC review 403,
 decision sai 400, duplicate URL 400; BREACHED cả `IN_PROGRESS` và
-`DRAFT_SUBMITTED` (backdate UTC + cron 1 phút).
+`DRAFT_SUBMITTED` (backdate UTC + cron 1 phút). Flow A5 giờ nằm ở content-service.
 
 ## Ghi chú thiết kế
 
