@@ -6,5 +6,6 @@ package com.influencer.koc.core.domain.model;
 public enum PlatformType {
     TIKTOK,
     FACEBOOK,
+    INSTAGRAM,
     YOUTUBE
 }

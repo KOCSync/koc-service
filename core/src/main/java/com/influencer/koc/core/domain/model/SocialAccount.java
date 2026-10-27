@@ -16,7 +16,20 @@ public class SocialAccount {
     /** Nguồn dữ liệu — fix rủi ro A1 (follower/engagement tự khai không xác minh). */
     public enum Source {
         SELF_REPORTED,
-        OAUTH_TIKTOK
+        OAUTH_TIKTOK,
+        OAUTH_FACEBOOK,
+        OAUTH_INSTAGRAM;
+
+        /** Platform → Source OAuth tương ứng — dùng cho cả OAuth + re-verify. */
+        public static Source oauthSourceFor(PlatformType platform) {
+            return switch (platform) {
+                case TIKTOK -> OAUTH_TIKTOK;
+                case FACEBOOK -> OAUTH_FACEBOOK;
+                case INSTAGRAM -> OAUTH_INSTAGRAM;
+                default -> throw new IllegalArgumentException(
+                        "Platform chưa hỗ trợ OAuth: " + platform);
+            };
+        }
     }
 
     private final UUID id;
@@ -86,13 +99,23 @@ public class SocialAccount {
 
     /** Ghi số liệu OAuth — source = OAUTH_TIKTOK, verifiedAt = now (fix A1). */
     public void applyOAuthData(String handle, Integer followersCount, BigDecimal engagementRate, Instant now) {
+        applyOAuthData(Source.OAUTH_TIKTOK, handle, followersCount, engagementRate, now);
+    }
+
+    /**
+     * Ghi số liệu OAuth theo platform — source = OAUTH_TIKTOK / OAUTH_FACEBOOK /
+     * OAUTH_INSTAGRAM, verifiedAt = now (fix A1).
+     */
+    public void applyOAuthData(Source source, String handle, Integer followersCount,
+                               BigDecimal engagementRate, Instant now) {
         Objects.requireNonNull(now, "now");
+        Objects.requireNonNull(source, "source");
         if (handle != null && !handle.isBlank()) {
             this.handle = handle;
         }
         this.followersCount = followersCount;
         this.engagementRate = engagementRate;
-        this.source = Source.OAUTH_TIKTOK;
+        this.source = source;
         this.verifiedAt = now;
         this.updatedAt = now;
     }

@@ -1,61 +1,66 @@
 package com.influencer.koc.core.application.service;
 
-import com.influencer.koc.core.application.port.in.GetTikTokVideoQuery;
+import com.influencer.koc.core.application.port.in.GetSocialVideoQuery;
+import com.influencer.koc.core.application.port.out.PlatformApiPort;
 import com.influencer.koc.core.application.port.out.SocialAccountRepositoryPort;
-import com.influencer.koc.core.application.port.out.TikTokApiPort;
 import com.influencer.koc.core.application.port.out.TokenCipherPort;
 import com.influencer.koc.core.domain.exception.BadRequestException;
-import com.influencer.koc.core.domain.exception.TikTokVerificationException;
+import com.influencer.koc.core.domain.exception.SocialVerificationException;
 import com.influencer.koc.core.domain.model.PlatformType;
 import com.influencer.koc.core.domain.model.SocialAccount;
 
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
 /**
- * BIZ-5 — tra cứu video TikTok cho final-verify:
- * đọc account TIKTOK có token MÃ HÓA → hết hạn thì refresh (giữ pattern của
- * {@link ReverifyService}) → gọi v2/video/list tìm videoId.
+ * BIZ-5 (multi-platform) — tra cứu bài đăng cho final-verify:
+ * đọc account theo platform có token MÃ HÓA → hết hạn thì refresh (giữ pattern
+ * {@link ReverifyService}) → gọi API platform (TikTok ban đầu / Meta Graph) tìm postId.
  *
- * <p>Chưa link OAuth / KOC unlink TikTok khi có bài chưa final-verify
- * → throw {@link TikTokVerificationException} (caller phải đánh FAIL,
+ * <p>Chưa link OAuth / KOC unlink khi có bài chưa final-verify
+ * → throw {@link SocialVerificationException} (caller phải đánh FAIL,
  * không bỏ qua).</p>
  */
-public class TikTokVideoQueryService implements GetTikTokVideoQuery {
+public class SocialVideoQueryService implements GetSocialVideoQuery {
 
     private final SocialAccountRepositoryPort accounts;
-    private final TikTokApiPort tikTokApi;
+    private final Map<PlatformType, PlatformApiPort> platformApis;
     private final TokenCipherPort tokenCipher;
     private final Clock clock;
 
-    public TikTokVideoQueryService(SocialAccountRepositoryPort accounts,
-                                   TikTokApiPort tikTokApi,
+    public SocialVideoQueryService(SocialAccountRepositoryPort accounts,
+                                   Map<PlatformType, PlatformApiPort> platformApis,
                                    TokenCipherPort tokenCipher,
                                    Clock clock) {
         this.accounts = Objects.requireNonNull(accounts, "accounts");
-        this.tikTokApi = Objects.requireNonNull(tikTokApi, "tikTokApi");
+        this.platformApis = Objects.requireNonNull(platformApis, "platformApis");
         this.tokenCipher = Objects.requireNonNull(tokenCipher, "tokenCipher");
         this.clock = Objects.requireNonNull(clock, "clock");
     }
 
     @Override
-    public VideoInfo getVideo(UUID kocId, String videoId) {
+    public VideoInfo getVideo(UUID kocId, PlatformType platform, String videoId) {
         if (kocId == null || videoId == null || videoId.isBlank()) {
             throw new BadRequestException("kocId và videoId là bắt buộc");
         }
+        if (platform == null || platformApis.get(platform) == null) {
+            throw new BadRequestException("Không hỗ trợ platform video query: " + platform);
+        }
         String vid = videoId.trim();
+        PlatformApiPort api = platformApis.get(platform);
         SocialAccount account = accounts.findByKocId(kocId).stream()
-                .filter(a -> a.getPlatform() == PlatformType.TIKTOK)
+                .filter(a -> a.getPlatform() == platform)
                 .findFirst()
                 .orElse(null);
         if (account == null) {
-            throw new TikTokVerificationException("NO_TIKTOK_ACCOUNT");
+            throw new SocialVerificationException("NO_" + platform.name() + "_ACCOUNT");
         }
         if (account.getOauthTokenEncrypted() == null) {
-            throw new TikTokVerificationException("NO_TOKEN");
+            throw new SocialVerificationException("NO_TOKEN");
         }
 
         Instant now = clock.instant();
@@ -64,9 +69,9 @@ public class TikTokVideoQueryService implements GetTikTokVideoQuery {
         boolean expired = expiresAt == null || !expiresAt.isAfter(now);
         if (expired) {
             if (account.getOauthRefreshEncrypted() == null) {
-                throw new TikTokVerificationException("TOKEN_EXPIRED_NO_REFRESH");
+                throw new SocialVerificationException("TOKEN_EXPIRED_NO_REFRESH");
             }
-            TikTokApiPort.TikTokToken refreshed = tikTokApi.refreshAccessToken(
+            PlatformApiPort.PlatformToken refreshed = api.refreshAccessToken(
                     tokenCipher.decrypt(account.getOauthRefreshEncrypted()));
             account.storeOAuthTokens(
                     tokenCipher.encrypt(refreshed.accessToken()),
@@ -77,8 +82,8 @@ public class TikTokVideoQueryService implements GetTikTokVideoQuery {
             accessToken = refreshed.accessToken();
         }
 
-        TikTokApiPort.TikTokVideoInfo info = tikTokApi.fetchVideoInfo(accessToken, vid);
-        return new VideoInfo(kocId, vid, true, info.exists(), info.title(),
+        PlatformApiPort.PlatformVideoInfo info = api.fetchVideoInfo(accessToken, vid);
+        return new VideoInfo(kocId, platform.name(), vid, true, info.exists(), info.title(),
                 info.description(), info.hashtags(), null);
     }
 }

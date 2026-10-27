@@ -2,12 +2,13 @@ package com.influencer.koc.core.application.service;
 
 import com.influencer.koc.core.application.port.in.SocialOAuthUseCase;
 import com.influencer.koc.core.application.port.out.OAuthStateStorePort;
+import com.influencer.koc.core.application.port.out.PlatformApiPort;
 import com.influencer.koc.core.application.port.out.SocialAccountRepositoryPort;
-import com.influencer.koc.core.application.port.out.TikTokApiPort;
 import com.influencer.koc.core.application.port.out.TokenCipherPort;
 import com.influencer.koc.core.domain.exception.BadRequestException;
 import com.influencer.koc.core.domain.exception.OperationNotPermittedException;
 import com.influencer.koc.core.domain.exception.SocialAccountNotFoundException;
+import com.influencer.koc.core.domain.model.PlatformType;
 import com.influencer.koc.core.domain.model.SocialAccount;
 
 import java.nio.charset.StandardCharsets;
@@ -17,13 +18,16 @@ import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Luồng OAuth TikTok (PKCE) — xác minh follower/engagement thật từ API (fix A1).
+ * Luồng OAuth multi-platform (TikTok PKCE / Facebook + Instagram Graph) —
+ * xác minh follower/engagement thật từ API (fix A1). Dispatch đúng adapter
+ * qua Map&lt;PlatformType, PlatformApiPort&gt; theo platform của social account.
  *
- * <p>Flow: getAuthorizeUrl (sinh state + PKCE pair) → KOC login TikTok → callback →
+ * <p>Flow: getAuthorizeUrl (sinh state + PKCE pair) → KOC login → callback →
  * handleCallback (exchange code + code_verifier → fetch user info → tính engagement →
  * applyOAuthData). Token OAuth được MÃ HÓA (AES) trước khi lưu — phục vụ re-verify
  * định kỳ chống follow ảo (fix A4).</p>
@@ -32,7 +36,7 @@ public class SocialOAuthService implements SocialOAuthUseCase {
 
     private final SocialAccountRepositoryPort accounts;
     private final OAuthStateStorePort stateStore;
-    private final TikTokApiPort tikTokApi;
+    private final Map<PlatformType, PlatformApiPort> platformApis;
     private final TokenCipherPort tokenCipher;
     private final Clock clock;
 
@@ -40,12 +44,12 @@ public class SocialOAuthService implements SocialOAuthUseCase {
 
     public SocialOAuthService(SocialAccountRepositoryPort accounts,
                               OAuthStateStorePort stateStore,
-                              TikTokApiPort tikTokApi,
+                              Map<PlatformType, PlatformApiPort> platformApis,
                               TokenCipherPort tokenCipher,
                               Clock clock) {
         this.accounts = Objects.requireNonNull(accounts, "accounts");
         this.stateStore = Objects.requireNonNull(stateStore, "stateStore");
-        this.tikTokApi = Objects.requireNonNull(tikTokApi, "tikTokApi");
+        this.platformApis = Objects.requireNonNull(platformApis, "platformApis");
         this.tokenCipher = Objects.requireNonNull(tokenCipher, "tokenCipher");
         this.clock = Objects.requireNonNull(clock, "clock");
     }
@@ -57,32 +61,44 @@ public class SocialOAuthService implements SocialOAuthUseCase {
         if (!account.getKocId().equals(kocId)) {
             throw new OperationNotPermittedException("Bạn không sở hữu tài khoản MXH này");
         }
+        PlatformApiPort api = platformApis.get(account.getPlatform());
+        if (api == null) {
+            throw new BadRequestException(
+                    "Chưa hỗ trợ OAuth cho platform: " + account.getPlatform());
+        }
 
         String state = UUID.randomUUID().toString();
         String codeVerifier = generateCodeVerifier();
         String codeChallenge = generateCodeChallenge(codeVerifier);
         stateStore.save(state, kocId, socialAccountId, codeVerifier);
-        return tikTokApi.buildAuthUrl(state, codeChallenge);
+        return api.buildAuthUrl(state, codeChallenge);
     }
 
     @Override
     public SocialAccount handleCallback(String code, String state) {
         if (code == null || code.isBlank()) {
-            throw new BadRequestException("Thiếu authorization code từ TikTok");
+            throw new BadRequestException("Thiếu authorization code từ platform");
         }
         OAuthStateStorePort.OAuthState oauthState = stateStore.consume(state);
         if (oauthState == null) {
             throw new BadRequestException("State không hợp lệ hoặc đã hết hạn");
         }
 
-        TikTokApiPort.TikTokToken token = tikTokApi.exchangeCode(code, oauthState.codeVerifier());
-        TikTokApiPort.TikTokUserInfo userInfo = tikTokApi.fetchUserInfo(token.accessToken());
-
         SocialAccount account = accounts.findById(oauthState.socialAccountId())
                 .orElseThrow(() -> new SocialAccountNotFoundException(oauthState.socialAccountId()));
+        PlatformApiPort api = platformApis.get(account.getPlatform());
+        if (api == null) {
+            throw new BadRequestException(
+                    "Chưa hỗ trợ OAuth cho platform: " + account.getPlatform());
+        }
 
-        // Ghi số liệu OAuth — source = OAUTH_TIKTOK, verifiedAt = now (fix A1).
+        PlatformApiPort.PlatformToken token = api.exchangeCode(code, oauthState.codeVerifier());
+        PlatformApiPort.PlatformUserInfo userInfo = api.fetchUserInfo(token.accessToken());
+
+        // Ghi số liệu OAuth — source theo platform (OAUTH_TIKTOK/OAUTH_FACEBOOK/
+        // OAUTH_INSTAGRAM), verifiedAt = now (fix A1).
         account.applyOAuthData(
+                SocialAccount.Source.oauthSourceFor(account.getPlatform()),
                 userInfo.displayName(),
                 userInfo.followerCount(),
                 userInfo.engagementRate(),

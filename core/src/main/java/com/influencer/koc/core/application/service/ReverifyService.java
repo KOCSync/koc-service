@@ -1,40 +1,43 @@
 package com.influencer.koc.core.application.service;
 
 import com.influencer.koc.core.application.port.in.ReverifyUseCase;
+import com.influencer.koc.core.application.port.out.PlatformApiPort;
 import com.influencer.koc.core.application.port.out.SocialAccountRepositoryPort;
-import com.influencer.koc.core.application.port.out.TikTokApiPort;
 import com.influencer.koc.core.application.port.out.TokenCipherPort;
 import com.influencer.koc.core.domain.exception.BadRequestException;
 import com.influencer.koc.core.domain.exception.SocialAccountNotFoundException;
+import com.influencer.koc.core.domain.model.PlatformType;
 import com.influencer.koc.core.domain.model.SocialAccount;
 
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
 /**
  * Re-verify định kỳ (fix A4 chống follow ảo):
  * đọc token MÃ HÓA từ DB → access token hết hạn thì refresh → fetch số liệu
- * mới từ TikTok → ghi lại qua applyOAuthData (source = OAUTH_TIKTOK).
+ * mới từ API platform (dispatch theo {@link SocialAccount#getPlatform()}) →
+ * ghi lại qua applyOAuthData (source = OAUTH_TIKTOK/OAUTH_FACEBOOK/OAUTH_INSTAGRAM).
  *
  * <p>Lỗi 1 account không chặn các account còn lại (reverifyAll thu thập errors).</p>
  */
 public class ReverifyService implements ReverifyUseCase {
 
     private final SocialAccountRepositoryPort accounts;
-    private final TikTokApiPort tikTokApi;
+    private final Map<PlatformType, PlatformApiPort> platformApis;
     private final TokenCipherPort tokenCipher;
     private final Clock clock;
 
     public ReverifyService(SocialAccountRepositoryPort accounts,
-                           TikTokApiPort tikTokApi,
+                           Map<PlatformType, PlatformApiPort> platformApis,
                            TokenCipherPort tokenCipher,
                            Clock clock) {
         this.accounts = Objects.requireNonNull(accounts, "accounts");
-        this.tikTokApi = Objects.requireNonNull(tikTokApi, "tikTokApi");
+        this.platformApis = Objects.requireNonNull(platformApis, "platformApis");
         this.tokenCipher = Objects.requireNonNull(tokenCipher, "tokenCipher");
         this.clock = Objects.requireNonNull(clock, "clock");
     }
@@ -45,7 +48,13 @@ public class ReverifyService implements ReverifyUseCase {
                 .orElseThrow(() -> new SocialAccountNotFoundException(socialAccountId));
 
         if (account.getOauthTokenEncrypted() == null) {
-            throw new BadRequestException("Tài khoản chưa lưu token OAuth — cần Connect TikTok lại trước khi re-verify");
+            throw new BadRequestException("Tài khoản chưa lưu token OAuth — cần Connect "
+                    + account.getPlatform() + " lại trước khi re-verify");
+        }
+        PlatformApiPort api = platformApis.get(account.getPlatform());
+        if (api == null) {
+            throw new BadRequestException(
+                    "Chưa hỗ trợ re-verify cho platform: " + account.getPlatform());
         }
 
         Instant now = clock.instant();
@@ -55,10 +64,11 @@ public class ReverifyService implements ReverifyUseCase {
         boolean expired = expiresAt == null || !expiresAt.isAfter(now);
         if (expired) {
             if (account.getOauthRefreshEncrypted() == null) {
-                throw new BadRequestException("Token OAuth đã hết hạn và không có refresh token — cần Connect TikTok lại");
+                throw new BadRequestException("Token OAuth đã hết hạn và không có refresh token — cần Connect "
+                        + account.getPlatform() + " lại");
             }
-            TikTokApiPort.TikTokToken refreshed =
-                    tikTokApi.refreshAccessToken(tokenCipher.decrypt(account.getOauthRefreshEncrypted()));
+            PlatformApiPort.PlatformToken refreshed =
+                    api.refreshAccessToken(tokenCipher.decrypt(account.getOauthRefreshEncrypted()));
             account.storeOAuthTokens(
                     tokenCipher.encrypt(refreshed.accessToken()),
                     refreshed.refreshToken() == null ? null : tokenCipher.encrypt(refreshed.refreshToken()),
@@ -67,8 +77,9 @@ public class ReverifyService implements ReverifyUseCase {
             accessToken = refreshed.accessToken();
         }
 
-        TikTokApiPort.TikTokUserInfo userInfo = tikTokApi.fetchUserInfo(accessToken);
+        PlatformApiPort.PlatformUserInfo userInfo = api.fetchUserInfo(accessToken);
         account.applyOAuthData(
+                SocialAccount.Source.oauthSourceFor(account.getPlatform()),
                 userInfo.displayName(),
                 userInfo.followerCount(),
                 userInfo.engagementRate(),

@@ -1,0 +1,50 @@
+package com.influencer.koc.core.application.port.out;
+
+import com.influencer.koc.core.domain.model.PlatformType;
+
+import java.math.BigDecimal;
+import java.util.List;
+
+/**
+ * Port chung cho MXH platform (TikTok / Facebook / Instagram) — adapter ở infra
+ * (RestClient), core chỉ khai báo. Mỗi adapter khai {@link #platform()} để
+ * registry Map&lt;PlatformType, PlatformApiPort&gt; dispatch đúng endpoint.
+ *
+ * <p>Các method không dùng (VD: Facebook không PKCE) nhận tham số nhưng bỏ qua.
+ * Records dùng chung cho mọi platform.</p>
+ */
+public interface PlatformApiPort {
+
+    PlatformType platform();
+
+    String buildAuthUrl(String state, String codeChallenge);
+
+    PlatformToken exchangeCode(String code, String codeVerifier);
+
+    PlatformToken refreshAccessToken(String refreshToken);
+
+    PlatformUserInfo fetchUserInfo(String accessToken);
+
+    PlatformVideoInfo fetchVideoInfo(String accessToken, String videoId);
+
+    /** Token trả về từ token endpoint — refreshToken/expiresInSeconds có thể null. */
+    record PlatformToken(String accessToken, String refreshToken, Long expiresInSeconds) {
+    }
+
+    /** followerCount/likesCount null khi platform không trả (Facebook User Token). */
+    record PlatformUserInfo(String displayName, Integer followerCount, Long likesCount) {
+
+        public BigDecimal engagementRate() {
+            if (followerCount == null || followerCount == 0 || likesCount == null) {
+                return BigDecimal.ZERO;
+            }
+            return BigDecimal.valueOf(likesCount)
+                    .multiply(BigDecimal.valueOf(100))
+                    .divide(BigDecimal.valueOf(followerCount), 2, java.math.RoundingMode.HALF_UP);
+        }
+    }
+
+    record PlatformVideoInfo(String videoId, boolean exists, String title,
+                             String description, java.util.List<String> hashtags) {
+    }
+}
