@@ -6,7 +6,7 @@ import com.influencer.koc.core.application.port.out.OAuthStateStorePort;
 import com.influencer.koc.core.application.port.out.PendingFinalVerifyPort;
 import com.influencer.koc.core.application.port.out.SocialAccountRepositoryPort;
 import com.influencer.koc.core.application.port.out.TaxProfileRepositoryPort;
-import com.influencer.koc.core.application.port.out.TikTokApiPort;
+import com.influencer.koc.core.application.port.out.PlatformApiPort;
 import com.influencer.koc.core.application.port.out.TokenCipherPort;
 import com.influencer.koc.core.application.service.InvitationManagementService;
 import com.influencer.koc.core.application.service.InvitationQueryService;
@@ -18,8 +18,11 @@ import com.influencer.koc.core.application.service.ReverifyService;
 import com.influencer.koc.core.application.service.SocialAccountManagementService;
 import com.influencer.koc.core.application.service.SocialAccountQueryService;
 import com.influencer.koc.core.application.service.SocialOAuthService;
+import com.influencer.koc.core.application.service.SocialVideoQueryService;
 import com.influencer.koc.core.application.service.TaxProfileManagementService;
-import com.influencer.koc.core.application.service.TikTokVideoQueryService;
+import com.influencer.koc.core.domain.model.PlatformType;
+import com.influencer.koc.infra.social.FacebookOAuthProperties;
+import com.influencer.koc.infra.social.InstagramOAuthProperties;
 import com.influencer.koc.infra.social.SocialOAuthProperties;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -27,13 +30,18 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import java.time.Clock;
+import java.util.List;
+import java.util.Map;
 
 /**
  * Wiring cho application layer — service trong core không phụ thuộc Spring,
  * nên được khai báo bean ở đây (khớp cách làm của identity/business hexagonal).
  */
 @Configuration
-@EnableConfigurationProperties(SocialOAuthProperties.class)
+@EnableConfigurationProperties({
+        SocialOAuthProperties.class,
+        FacebookOAuthProperties.class,
+        InstagramOAuthProperties.class})
 public class UseCaseConfig {
 
     @Bean
@@ -100,31 +108,41 @@ public class UseCaseConfig {
         return new InvitationManagementService(invitations, kocProfiles, clock);
     }
 
-    /** OAuth TikTok — fix A1: follower/engagement chỉ ghi qua OAuth; token mã hóa (A4). */
+    /**
+     * OAuth TikTok/Facebook/Instagram — fix A1: follower/engagement chỉ ghi qua
+     * OAuth; token mã hóa (A4). Registry dispatch theo platform của social account.
+     */
     @Bean
     SocialOAuthService socialOAuthService(SocialAccountRepositoryPort accounts,
                                           OAuthStateStorePort stateStore,
-                                          TikTokApiPort tikTokApi,
+                                          List<PlatformApiPort> apiClients,
                                           TokenCipherPort tokenCipher,
                                           Clock clock) {
-        return new SocialOAuthService(accounts, stateStore, tikTokApi, tokenCipher, clock);
+        return new SocialOAuthService(accounts, stateStore, platformRegistry(apiClients),
+                tokenCipher, clock);
     }
 
-    /** Re-verify định kỳ chống follow ảo (fix A4). */
+    /** Re-verify định kỳ chống follow ảo (fix A4) — mọi platform có OAuth adapter. */
     @Bean
     ReverifyService reverifyService(SocialAccountRepositoryPort accounts,
-                                    TikTokApiPort tikTokApi,
+                                    List<PlatformApiPort> apiClients,
                                     TokenCipherPort tokenCipher,
                                     Clock clock) {
-        return new ReverifyService(accounts, tikTokApi, tokenCipher, clock);
+        return new ReverifyService(accounts, platformRegistry(apiClients), tokenCipher, clock);
     }
 
-    /** BIZ-5 — tra cứu video TikTok cho final-verify (content-service gọi qua internal API). */
+    /** BIZ-5 — tra cứu bài MXH cho final-verify (content-service gọi qua internal API). */
     @Bean
-    TikTokVideoQueryService tikTokVideoQueryService(SocialAccountRepositoryPort accounts,
-                                                    TikTokApiPort tikTokApi,
+    SocialVideoQueryService socialVideoQueryService(SocialAccountRepositoryPort accounts,
+                                                    List<PlatformApiPort> apiClients,
                                                     TokenCipherPort tokenCipher,
                                                     Clock clock) {
-        return new TikTokVideoQueryService(accounts, tikTokApi, tokenCipher, clock);
+        return new SocialVideoQueryService(accounts, platformRegistry(apiClients), tokenCipher, clock);
+    }
+
+    /** Map&lt;PlatformType, adapter&gt; cho dispatch — platform trùng → fail-fast. */
+    private static Map<PlatformType, PlatformApiPort> platformRegistry(List<PlatformApiPort> clients) {
+        return clients.stream().collect(java.util.stream.Collectors.toUnmodifiableMap(
+                PlatformApiPort::platform, c -> c));
     }
 }

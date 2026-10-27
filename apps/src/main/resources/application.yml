@@ -83,6 +83,19 @@ social:
       client-key: ${TIKTOK_CLIENT_KEY:}
       client-secret: ${TIKTOK_CLIENT_SECRET:}
       redirect-uri: ${TIKTOK_REDIRECT_URI:http://localhost:8087/api/v1/social-accounts/oauth/callback}
+    # Facebook Graph API — User Token (user_posts): KOC khong can Page/Business.
+    # scope: public_profile,email,user_posts (doc A1-multi).
+    facebook:
+      client-id: ${FACEBOOK_CLIENT_ID:}
+      client-secret: ${FACEBOOK_CLIENT_SECRET:}
+      redirect-uri: ${FACEBOOK_REDIRECT_URI:http://localhost:8087/api/v1/social-accounts/oauth/callback}
+    # Instagram — chi cho Business/Creator Account duoc link vao Facebook Page,
+    # file OAuth chay qua Facebook Login (Meta App) — chia client-id voi Facebook
+    # NEU DUNG 1 app; tach app rieng thi dien client-id rieng.
+    instagram:
+      client-id: ${INSTAGRAM_CLIENT_ID:}
+      client-secret: ${INSTAGRAM_CLIENT_SECRET:}
+      redirect-uri: ${INSTAGRAM_REDIRECT_URI:http://localhost:8087/api/v1/social-accounts/oauth/callback}
 
 management:
   endpoints:

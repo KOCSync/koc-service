@@ -1,6 +1,7 @@
 package com.influencer.koc.infra.social;
 
-import com.influencer.koc.core.application.port.out.TikTokApiPort;
+import com.influencer.koc.core.application.port.out.PlatformApiPort;
+import com.influencer.koc.core.domain.model.PlatformType;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
@@ -14,7 +15,7 @@ import java.util.Map;
  * Gọi TikTok OAuth API — RestClient. Client key/secret lấy từ application.yml.
  */
 @Component
-public class TikTokOAuthClient implements TikTokApiPort {
+public class TikTokOAuthClient implements PlatformApiPort {
 
     private final SocialOAuthProperties properties;
     private final RestClient restClient;
@@ -22,6 +23,11 @@ public class TikTokOAuthClient implements TikTokApiPort {
     public TikTokOAuthClient(SocialOAuthProperties properties) {
         this.properties = properties;
         this.restClient = RestClient.create();
+    }
+
+    @Override
+    public PlatformType platform() {
+        return PlatformType.TIKTOK;
     }
 
     @Override
@@ -37,7 +43,7 @@ public class TikTokOAuthClient implements TikTokApiPort {
     }
 
     @Override
-    public TikTokToken exchangeCode(String code, String codeVerifier) {
+    public PlatformToken exchangeCode(String code, String codeVerifier) {
         MultiValueMap<String, String> body = new LinkedMultiValueMap<>();
         body.add("client_key", properties.clientKey());
         body.add("client_secret", properties.clientSecret());
@@ -49,7 +55,7 @@ public class TikTokOAuthClient implements TikTokApiPort {
     }
 
     @Override
-    public TikTokToken refreshAccessToken(String refreshToken) {
+    public PlatformToken refreshAccessToken(String refreshToken) {
         MultiValueMap<String, String> body = new LinkedMultiValueMap<>();
         body.add("client_key", properties.clientKey());
         body.add("client_secret", properties.clientSecret());
@@ -58,7 +64,7 @@ public class TikTokOAuthClient implements TikTokApiPort {
         return requestToken(body);
     }
 
-    private TikTokToken requestToken(MultiValueMap<String, String> body) {
+    private PlatformToken requestToken(MultiValueMap<String, String> body) {
         Map<String, Object> response = restClient.post()
                 .uri(properties.tokenUrl())
                 .contentType(MediaType.APPLICATION_FORM_URLENCODED)
@@ -72,11 +78,11 @@ public class TikTokOAuthClient implements TikTokApiPort {
         }
         String refresh = response.get("refresh_token") instanceof String r && !r.isBlank() ? r : null;
         Long expires = toLong(response.get("expires_in"));
-        return new TikTokToken(accessToken, refresh, expires);
+        return new PlatformToken(accessToken, refresh, expires);
     }
 
     @Override
-    public TikTokUserInfo fetchUserInfo(String accessToken) {
+    public PlatformUserInfo fetchUserInfo(String accessToken) {
         Map<String, Object> response = restClient.get()
                 .uri(properties.userInfoUrl() + "?fields=display_name,follower_count,likes_count")
                 .header("Authorization", "Bearer " + accessToken)
@@ -100,12 +106,12 @@ public class TikTokOAuthClient implements TikTokApiPort {
         Integer followerCount = toInt(user.get("follower_count"));
         Long likesCount = toLong(user.get("likes_count"));
 
-        return new TikTokUserInfo(displayName, followerCount, likesCount);
+        return new PlatformUserInfo(displayName, followerCount, likesCount);
     }
 
     /** BIZ-5 — quét danh sách video (v2/video/list, fields=id,title,video_description,hashtag_name_list, phân trang). */
     @Override
-    public TikTokVideoInfo fetchVideoInfo(String accessToken, String videoId) {
+    public PlatformVideoInfo fetchVideoInfo(String accessToken, String videoId) {
         String cursor = "0";
         for (int page = 0; page < MAX_VIDEO_PAGES; page++) {
             Map<String, Object> response = restClient.get()
@@ -127,7 +133,7 @@ public class TikTokOAuthClient implements TikTokApiPort {
             Map<String, Object> data = response.get("data") instanceof Map<?, ?> d
                     ? castMap(d) : null;
             if (data == null) {
-                return new TikTokVideoInfo(videoId, false, null, null, List.of());
+                return new PlatformVideoInfo(videoId, false, null, null, List.of());
             }
             if (data.get("videos") instanceof List<?> videos) {
                 for (Object item : videos) {
@@ -139,17 +145,17 @@ public class TikTokOAuthClient implements TikTokApiPort {
                         List<String> hashtags = video.get("hashtag_name_list") instanceof List<?> h
                                 ? h.stream().map(Object::toString).toList()
                                 : List.of();
-                        return new TikTokVideoInfo(videoId, true, title, desc, hashtags);
+                        return new PlatformVideoInfo(videoId, true, title, desc, hashtags);
                     }
                 }
             }
             boolean hasMore = Boolean.TRUE.equals(data.get("has_more"));
             if (!hasMore) {
-                return new TikTokVideoInfo(videoId, false, null, null, List.of());
+                return new PlatformVideoInfo(videoId, false, null, null, List.of());
             }
             cursor = String.valueOf(data.getOrDefault("cursor", "0"));
         }
-        return new TikTokVideoInfo(videoId, false, null, null, List.of());
+        return new PlatformVideoInfo(videoId, false, null, null, List.of());
     }
 
     private static final int MAX_VIDEO_PAGES = 20;
