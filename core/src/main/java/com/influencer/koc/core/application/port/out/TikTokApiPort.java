@@ -32,10 +32,13 @@ public interface TikTokApiPort {
     TikTokUserInfo fetchUserInfo(String accessToken);
 
     /**
-     * Tính engagement rate từ user info.
-     * Công thức: (likes_count / follower_count) × 100 (percent).
-     * follower_count = 0 → engagementRate = 0.
+     * BIZ-5 — tra cứu 1 video của user qua v2/video/list (scope video.list):
+     * exists=false nếu bài đã bị xóa / không thuộc danh sách — dùng cho
+     * final-verify sau chiến dịch.
+     * Trả về title + description + hashtags (cần request fields khi gọi API).
      */
+    TikTokVideoInfo fetchVideoInfo(String accessToken, String videoId);
+
     /** Token trả về từ token endpoint — refreshToken/expiresInSeconds có thể null (TikTok tùy scope). */
     record TikTokToken(String accessToken, String refreshToken, Long expiresInSeconds) {
     }
@@ -50,5 +53,9 @@ public interface TikTokApiPort {
                     .multiply(BigDecimal.valueOf(100))
                     .divide(BigDecimal.valueOf(followerCount), 2, java.math.RoundingMode.HALF_UP);
         }
+    }
+
+    record TikTokVideoInfo(String videoId, boolean exists, String title,
+                           String description, java.util.List<String> hashtags) {
     }
 }

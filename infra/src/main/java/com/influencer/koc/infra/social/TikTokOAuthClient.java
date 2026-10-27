@@ -28,7 +28,7 @@ public class TikTokOAuthClient implements TikTokApiPort {
     public String buildAuthUrl(String state, String codeChallenge) {
         return properties.authUrl()
                 + "?client_key=" + properties.clientKey()
-                + "&scope=user.info.basic,user.info.stats"
+                + "&scope=user.info.basic,user.info.stats,video.list"
                 + "&response_type=code"
                 + "&redirect_uri=" + encode(properties.redirectUri())
                 + "&state=" + state
@@ -101,6 +101,75 @@ public class TikTokOAuthClient implements TikTokApiPort {
         Long likesCount = toLong(user.get("likes_count"));
 
         return new TikTokUserInfo(displayName, followerCount, likesCount);
+    }
+
+    /** BIZ-5 — quét danh sách video (v2/video/list, fields=id,title,video_description,hashtag_name_list, phân trang). */
+    @Override
+    public TikTokVideoInfo fetchVideoInfo(String accessToken, String videoId) {
+        String cursor = "0";
+        for (int page = 0; page < MAX_VIDEO_PAGES; page++) {
+            Map<String, Object> response = restClient.get()
+                    .uri("https://open.tiktokapis.com/v2/video/list/?fields=id,title,video_description,hashtag_name_list"
+                            + "&max_count=" + VIDEO_PAGE_SIZE + "&cursor=" + cursor)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .retrieve()
+                    .body(Map.class);
+
+            if (response == null) {
+                throw new IllegalStateException("TikTok video/list trả về rỗng");
+            }
+            Map<String, Object> error = response.get("error") instanceof Map<?, ?> e
+                    ? castMap(e) : null;
+            if (error != null && !isZeroCode(error.get("code"))) {
+                throw new IllegalStateException("TikTok video/list lỗi: " + error);
+            }
+            @SuppressWarnings("unchecked")
+            Map<String, Object> data = response.get("data") instanceof Map<?, ?> d
+                    ? castMap(d) : null;
+            if (data == null) {
+                return new TikTokVideoInfo(videoId, false, null, null, List.of());
+            }
+            if (data.get("videos") instanceof List<?> videos) {
+                for (Object item : videos) {
+                    Map<String, Object> video = item instanceof Map<?, ?> v ? castMap(v) : null;
+                    if (video != null && videoId.equals(String.valueOf(video.get("id")))) {
+                        String title = video.get("title") == null ? null : video.get("title").toString();
+                        String desc = video.get("video_description") == null ? null : video.get("video_description").toString();
+                        @SuppressWarnings("unchecked")
+                        List<String> hashtags = video.get("hashtag_name_list") instanceof List<?> h
+                                ? h.stream().map(Object::toString).toList()
+                                : List.of();
+                        return new TikTokVideoInfo(videoId, true, title, desc, hashtags);
+                    }
+                }
+            }
+            boolean hasMore = Boolean.TRUE.equals(data.get("has_more"));
+            if (!hasMore) {
+                return new TikTokVideoInfo(videoId, false, null, null, List.of());
+            }
+            cursor = String.valueOf(data.getOrDefault("cursor", "0"));
+        }
+        return new TikTokVideoInfo(videoId, false, null, null, List.of());
+    }
+
+    private static final int MAX_VIDEO_PAGES = 20;
+
+    private static final int VIDEO_PAGE_SIZE = 50;
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> castMap(Map<?, ?> map) {
+        return (Map<String, Object>) map;
+    }
+
+    private static boolean isZeroCode(Object code) {
+        if (code == null) {
+            return true;
+        }
+        try {
+            return Long.parseLong(code.toString()) == 0L;
+        } catch (NumberFormatException e) {
+            return false;
+        }
     }
 
     private static String encode(String value) {

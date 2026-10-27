@@ -20,7 +20,8 @@ import java.util.UUID;
  * dùng khi KOC xác nhận nhận hàng (FR-10) — shipment lưu koc_profiles.id
  * nhưng JWT chỉ có identity.users.id.
  *
- * <p>Không JWT — chỉ nhận {@code X-Internal-Secret} (cùng INTERNAL_API_SECRET).</p>
+ * <p>Không JWT — chỉ nhận {@code X-Internal-Secret} = secret của koc
+ * ({@code KOC_INTERNAL_SECRET}, caller gửi kèm khi gọi).</p>
  */
 @RestController
 @RequestMapping("/api/v1/internal")
@@ -34,7 +35,7 @@ public class InternalProfileController {
         if (internalSecret == null || internalSecret.isEmpty()) {
             // Fail-fast: thiếu secret thì internal endpoint mở toang — không cho khởi động.
             throw new IllegalStateException(
-                    "app.internal.secret (INTERNAL_API_SECRET) is required for internal endpoints");
+                    "app.internal.secret (KOC_INTERNAL_SECRET) is required for internal endpoints");
         }
         this.profiles = profiles;
         this.internalSecret = internalSecret.getBytes(StandardCharsets.UTF_8);

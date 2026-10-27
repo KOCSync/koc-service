@@ -26,7 +26,8 @@ import java.util.UUID;
  * GET /koc-profiles/{id}/kyc-status — aggregate local (profileCompleted, social)
  * + kyc-service (kycStatus, documentHash → documentMatched).
  * GET /koc-profiles/{id}/tax-id-hash — HMAC tax id cho kyc-service đối chiếu.
- * Không JWT — chỉ nhận {@code X-Internal-Secret} (cùng INTERNAL_API_SECRET).
+ * Không JWT — chỉ nhận {@code X-Internal-Secret} = secret của koc
+ * ({@code KOC_INTERNAL_SECRET}, caller gửi kèm khi gọi).
  */
 @RestController
 @RequestMapping("/api/v1/internal")
@@ -50,7 +51,7 @@ public class InternalKycController {
         if (internalSecret == null || internalSecret.isEmpty()) {
             // Fail-fast: thiếu secret thì internal endpoint mở toang — không cho khởi động.
             throw new IllegalStateException(
-                    "app.internal.secret (INTERNAL_API_SECRET) is required for internal endpoints");
+                    "app.internal.secret (KOC_INTERNAL_SECRET) is required for internal endpoints");
         }
         if (documentHmacKey == null || documentHmacKey.isBlank()) {
             // Fail-fast: thiếu key thì không đối chiếu được CCCD.

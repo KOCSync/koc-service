@@ -3,6 +3,7 @@ package com.influencer.koc.config;
 import com.influencer.koc.core.application.port.out.KocProfileRepositoryPort;
 import com.influencer.koc.core.application.port.out.KycGatewayPort;
 import com.influencer.koc.core.application.port.out.OAuthStateStorePort;
+import com.influencer.koc.core.application.port.out.PendingFinalVerifyPort;
 import com.influencer.koc.core.application.port.out.SocialAccountRepositoryPort;
 import com.influencer.koc.core.application.port.out.TaxProfileRepositoryPort;
 import com.influencer.koc.core.application.port.out.TikTokApiPort;
@@ -18,6 +19,7 @@ import com.influencer.koc.core.application.service.SocialAccountManagementServic
 import com.influencer.koc.core.application.service.SocialAccountQueryService;
 import com.influencer.koc.core.application.service.SocialOAuthService;
 import com.influencer.koc.core.application.service.TaxProfileManagementService;
+import com.influencer.koc.core.application.service.TikTokVideoQueryService;
 import com.influencer.koc.infra.social.SocialOAuthProperties;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -53,8 +55,9 @@ public class UseCaseConfig {
 
     @Bean
     SocialAccountManagementService socialAccountManagementService(SocialAccountRepositoryPort repository,
+                                                                  PendingFinalVerifyPort pendingFinalVerify,
                                                                   Clock clock) {
-        return new SocialAccountManagementService(repository, clock);
+        return new SocialAccountManagementService(repository, pendingFinalVerify, clock);
     }
 
     @Bean
@@ -114,5 +117,14 @@ public class UseCaseConfig {
                                     TokenCipherPort tokenCipher,
                                     Clock clock) {
         return new ReverifyService(accounts, tikTokApi, tokenCipher, clock);
+    }
+
+    /** BIZ-5 — tra cứu video TikTok cho final-verify (content-service gọi qua internal API). */
+    @Bean
+    TikTokVideoQueryService tikTokVideoQueryService(SocialAccountRepositoryPort accounts,
+                                                    TikTokApiPort tikTokApi,
+                                                    TokenCipherPort tokenCipher,
+                                                    Clock clock) {
+        return new TikTokVideoQueryService(accounts, tikTokApi, tokenCipher, clock);
     }
 }

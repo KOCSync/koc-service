@@ -22,8 +22,8 @@ import java.util.UUID;
 
 /**
  * HTTP client sang kyc-service (port 8088) — FILE DUY NHẤT chứa URL kyc-service.
- * Header X-Internal-Secret (cùng INTERNAL_API_SECRET); timeout 10s (verify gọi
- * Didit đồng bộ, có thể chậm hơn call thường).
+ * Header X-Internal-Secret = secret CỦA kyc-service (KYC_INTERNAL_SECRET);
+ * timeout 10s (verify gọi Didit đồng bộ, có thể chậm hơn call thường).
  */
 @Component
 public class KycServiceAdapter implements KycGatewayPort {
@@ -34,10 +34,10 @@ public class KycServiceAdapter implements KycGatewayPort {
     private final RestClient client;
 
     public KycServiceAdapter(@Value("${app.kyc.base-url}") String kycBaseUrl,
-                             @Value("${app.internal.secret}") String internalSecret) {
+                             @Value("${app.kyc.internal-secret}") String internalSecret) {
         if (internalSecret == null || internalSecret.isEmpty()) {
             throw new IllegalStateException(
-                    "app.internal.secret (INTERNAL_API_SECRET) is required for kyc-service calls");
+                    "app.kyc.internal-secret (KYC_INTERNAL_SECRET) is required for kyc-service calls");
         }
         this.internalSecret = internalSecret.getBytes(StandardCharsets.UTF_8);
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
