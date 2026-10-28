@@ -1,6 +1,7 @@
 package com.influencer.koc.core.application.service;
 
 import com.influencer.koc.core.application.port.in.SocialOAuthUseCase;
+import com.influencer.koc.core.application.port.out.KocAuditLogPort;
 import com.influencer.koc.core.application.port.out.OAuthStateStorePort;
 import com.influencer.koc.core.application.port.out.PlatformApiPort;
 import com.influencer.koc.core.application.port.out.SocialAccountRepositoryPort;
@@ -8,6 +9,8 @@ import com.influencer.koc.core.application.port.out.TokenCipherPort;
 import com.influencer.koc.core.domain.exception.BadRequestException;
 import com.influencer.koc.core.domain.exception.OperationNotPermittedException;
 import com.influencer.koc.core.domain.exception.SocialAccountNotFoundException;
+import com.influencer.koc.core.domain.model.KocAuditEventType;
+import com.influencer.koc.core.domain.model.KocAuditLog;
 import com.influencer.koc.core.domain.model.PlatformType;
 import com.influencer.koc.core.domain.model.SocialAccount;
 
@@ -38,6 +41,7 @@ public class SocialOAuthService implements SocialOAuthUseCase {
     private final OAuthStateStorePort stateStore;
     private final Map<PlatformType, PlatformApiPort> platformApis;
     private final TokenCipherPort tokenCipher;
+    private final KocAuditLogPort auditLog;
     private final Clock clock;
 
     private final SecureRandom secureRandom = new SecureRandom();
@@ -46,11 +50,13 @@ public class SocialOAuthService implements SocialOAuthUseCase {
                               OAuthStateStorePort stateStore,
                               Map<PlatformType, PlatformApiPort> platformApis,
                               TokenCipherPort tokenCipher,
+                              KocAuditLogPort auditLog,
                               Clock clock) {
         this.accounts = Objects.requireNonNull(accounts, "accounts");
         this.stateStore = Objects.requireNonNull(stateStore, "stateStore");
         this.platformApis = Objects.requireNonNull(platformApis, "platformApis");
         this.tokenCipher = Objects.requireNonNull(tokenCipher, "tokenCipher");
+        this.auditLog = Objects.requireNonNull(auditLog, "auditLog");
         this.clock = Objects.requireNonNull(clock, "clock");
     }
 
@@ -92,8 +98,21 @@ public class SocialOAuthService implements SocialOAuthUseCase {
                     "Chưa hỗ trợ OAuth cho platform: " + account.getPlatform());
         }
 
-        PlatformApiPort.PlatformToken token = api.exchangeCode(code, oauthState.codeVerifier());
-        PlatformApiPort.PlatformUserInfo userInfo = api.fetchUserInfo(token.accessToken());
+        PlatformApiPort.PlatformToken token;
+        PlatformApiPort.PlatformUserInfo userInfo;
+        try {
+            token = api.exchangeCode(code, oauthState.codeVerifier());
+            userInfo = api.fetchUserInfo(token.accessToken());
+        } catch (RuntimeException e) {
+            // Lỗi gọi platform API — ghi audit rồi ném lại để API layer dịch response.
+            auditLog.append(KocAuditLog.append(account.getKocId(),
+                    KocAuditLog.ENTITY_SOCIAL_ACCOUNT, account.getId(),
+                    KocAuditEventType.ERROR, null, "FAILED", oauthState.kocId(),
+                    KocAuditLog.json("reason", "OAUTH_EXCHANGE_FAILED",
+                            "platform", account.getPlatform()),
+                    clock.instant()));
+            throw e;
+        }
 
         // Ghi số liệu OAuth — source theo platform (OAUTH_TIKTOK/OAUTH_FACEBOOK/
         // OAUTH_INSTAGRAM), verifiedAt = now (fix A1).
@@ -111,7 +130,16 @@ public class SocialOAuthService implements SocialOAuthUseCase {
                 token.refreshToken() == null ? null : tokenCipher.encrypt(token.refreshToken()),
                 token.expiresInSeconds() == null ? null : now.plusSeconds(token.expiresInSeconds()),
                 now);
-        return accounts.save(account);
+        SocialAccount saved = accounts.save(account);
+        auditLog.append(KocAuditLog.append(account.getKocId(),
+                KocAuditLog.ENTITY_SOCIAL_ACCOUNT, account.getId(),
+                KocAuditEventType.OAUTH_COMPLETED,
+                null, SocialAccount.Source.oauthSourceFor(account.getPlatform()).name(),
+                oauthState.kocId(),
+                KocAuditLog.json("platform", account.getPlatform(), "handle", userInfo.displayName(),
+                        "followersCount", userInfo.followerCount()),
+                now));
+        return saved;
     }
 
     /** PKCE code_verifier: 64 ký tự base64url (RFC 7636 cho phép 43–128). */

@@ -1,5 +1,6 @@
 package com.influencer.koc.config;
 
+import com.influencer.koc.core.application.port.out.KocAuditLogPort;
 import com.influencer.koc.core.application.port.out.KocProfileRepositoryPort;
 import com.influencer.koc.core.application.port.out.KycGatewayPort;
 import com.influencer.koc.core.application.port.out.OAuthStateStorePort;
@@ -51,8 +52,9 @@ public class UseCaseConfig {
 
     @Bean
     KocProfileManagementService kocProfileManagementService(KocProfileRepositoryPort repository,
+                                                            KocAuditLogPort auditLog,
                                                             Clock clock) {
-        return new KocProfileManagementService(repository, clock);
+        return new KocProfileManagementService(repository, auditLog, clock);
     }
 
     @Bean
@@ -64,8 +66,9 @@ public class UseCaseConfig {
     @Bean
     SocialAccountManagementService socialAccountManagementService(SocialAccountRepositoryPort repository,
                                                                   PendingFinalVerifyPort pendingFinalVerify,
+                                                                  KocAuditLogPort auditLog,
                                                                   Clock clock) {
-        return new SocialAccountManagementService(repository, pendingFinalVerify, clock);
+        return new SocialAccountManagementService(repository, pendingFinalVerify, auditLog, clock);
     }
 
     @Bean
@@ -76,9 +79,10 @@ public class UseCaseConfig {
     @Bean
     TaxProfileManagementService taxProfileManagementService(TaxProfileRepositoryPort repository,
                                                             KycGatewayPort kycGateway,
+                                                            KocAuditLogPort auditLog,
                                                             @Value("${app.kyc.document-hmac-key:}")
                                                             String documentHmacKey) {
-        return new TaxProfileManagementService(repository, kycGateway, documentHmacKey);
+        return new TaxProfileManagementService(repository, kycGateway, auditLog, documentHmacKey);
     }
 
     @Bean
@@ -117,9 +121,10 @@ public class UseCaseConfig {
                                           OAuthStateStorePort stateStore,
                                           List<PlatformApiPort> apiClients,
                                           TokenCipherPort tokenCipher,
+                                          KocAuditLogPort auditLog,
                                           Clock clock) {
         return new SocialOAuthService(accounts, stateStore, platformRegistry(apiClients),
-                tokenCipher, clock);
+                tokenCipher, auditLog, clock);
     }
 
     /** Re-verify định kỳ chống follow ảo (fix A4) — mọi platform có OAuth adapter. */
@@ -127,8 +132,10 @@ public class UseCaseConfig {
     ReverifyService reverifyService(SocialAccountRepositoryPort accounts,
                                     List<PlatformApiPort> apiClients,
                                     TokenCipherPort tokenCipher,
+                                    KocAuditLogPort auditLog,
                                     Clock clock) {
-        return new ReverifyService(accounts, platformRegistry(apiClients), tokenCipher, clock);
+        return new ReverifyService(accounts, platformRegistry(apiClients), tokenCipher,
+                auditLog, clock);
     }
 
     /** BIZ-5 — tra cứu bài MXH cho final-verify (content-service gọi qua internal API). */

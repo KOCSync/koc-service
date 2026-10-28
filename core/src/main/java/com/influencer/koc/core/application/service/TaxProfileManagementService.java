@@ -1,30 +1,38 @@
 package com.influencer.koc.core.application.service;
 
 import com.influencer.koc.core.application.port.in.ManageTaxProfileUseCase;
+import com.influencer.koc.core.application.port.out.KocAuditLogPort;
 import com.influencer.koc.core.application.port.out.KycGatewayPort;
 import com.influencer.koc.core.application.port.out.TaxProfileRepositoryPort;
 import com.influencer.koc.core.domain.exception.BadRequestException;
 import com.influencer.koc.core.domain.exception.TaxProfileNotFoundException;
+import com.influencer.koc.core.domain.model.KocAuditEventType;
+import com.influencer.koc.core.domain.model.KocAuditLog;
 import com.influencer.koc.core.domain.model.TaxProfile;
 import com.influencer.koc.core.domain.util.DocumentHash;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
-/** Hồ sơ thuế — upsert theo kocId (khớp service cũ) + chặn khai gian CCCD (Bước 4). */
+/** Hồ sơ thuế — upsert theo kocId (khớp service cũ) + chặn khai gian CCCD (Bước 4).
+ * Mỗi lần lưu và mọi lần chặn khai gian được ghi append-only vào koc_audit_log. */
 public class TaxProfileManagementService implements ManageTaxProfileUseCase {
 
     private final TaxProfileRepositoryPort repository;
     private final KycGatewayPort kycGateway;
+    private final KocAuditLogPort auditLog;
     private final String hmacKey;
 
     public TaxProfileManagementService(TaxProfileRepositoryPort repository,
                                        KycGatewayPort kycGateway,
+                                       KocAuditLogPort auditLog,
                                        String hmacKey) {
         this.repository = Objects.requireNonNull(repository, "repository");
         this.kycGateway = Objects.requireNonNull(kycGateway, "kycGateway");
+        this.auditLog = Objects.requireNonNull(auditLog, "auditLog");
         if (hmacKey == null || hmacKey.isBlank()) {
             // Fail-fast: thiếu key thì không verify được CCCD — không cho khởi động.
             throw new IllegalStateException(
@@ -38,10 +46,18 @@ public class TaxProfileManagementService implements ManageTaxProfileUseCase {
         if (command.idNumber() != null && !command.idNumber().isBlank()) {
             assertMatchesVerifiedDocument(kocId, command.idNumber());
         }
-        TaxProfile taxProfile = repository.findByKocId(kocId)
-                .orElseGet(() -> TaxProfile.createEmpty(kocId));
+        Optional<TaxProfile> existing = repository.findByKocId(kocId);
+        TaxProfile taxProfile = existing.orElseGet(() -> TaxProfile.createEmpty(kocId));
         taxProfile.applyPatch(command.taxCode(), command.idNumber(), command.taxResident());
-        return repository.save(taxProfile);
+        TaxProfile saved = repository.save(taxProfile);
+        auditLog.append(KocAuditLog.append(kocId,
+                KocAuditLog.ENTITY_TAX_PROFILE, saved.getKocId(),
+                KocAuditEventType.TAX_PROFILE_SAVED,
+                existing.isPresent() ? "EXISTED" : null, "SAVED", kocId,
+                KocAuditLog.json("hasTaxCode", command.taxCode() != null && !command.taxCode().isBlank(),
+                        "hasIdNumber", command.idNumber() != null && !command.idNumber().isBlank()),
+                java.time.Instant.now()));
+        return saved;
     }
 
     @Override
@@ -70,6 +86,11 @@ public class TaxProfileManagementService implements ManageTaxProfileUseCase {
                 hash.getBytes(StandardCharsets.UTF_8),
                 verifiedHash.getBytes(StandardCharsets.UTF_8));
         if (!matched) {
+            auditLog.append(KocAuditLog.append(kocId,
+                    KocAuditLog.ENTITY_TAX_PROFILE, kocId,
+                    KocAuditEventType.ERROR, null, "REJECTED", kocId,
+                    KocAuditLog.json("reason", "DOCUMENT_MISMATCH"),
+                    java.time.Instant.now()));
             throw new BadRequestException(
                     "Số CCCD khai báo không khớp CCCD đã xác thực — khai lại đúng giấy tờ đã dùng xác thực");
         }

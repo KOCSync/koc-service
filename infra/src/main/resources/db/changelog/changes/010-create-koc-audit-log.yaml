@@ -1,0 +1,69 @@
+databaseChangeLog:
+  - changeSet:
+      id: 010-create-koc-audit-log
+      author: koc-service
+      changes:
+        - createTable:
+            tableName: koc_audit_log
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: koc_id
+                  type: uuid
+              - column:
+                  name: entity_type
+                  type: varchar(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: entity_id
+                  type: uuid
+              - column:
+                  name: event_type
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: status_from
+                  type: varchar(32)
+              - column:
+                  name: status_to
+                  type: varchar(32)
+              - column:
+                  name: actor_id
+                  type: uuid
+              - column:
+                  name: payload_summary
+                  type: text
+              - column:
+                  name: occurred_at
+                  type: timestamp without time zone
+                  constraints:
+                    nullable: false
+        # Timeline của 1 KOC (business dashboard + audit truy van theo KOC)
+        - createIndex:
+            tableName: koc_audit_log
+            indexName: idx_koc_audit_log_koc_id
+            columns:
+              - column:
+                  name: koc_id
+        # Truy van theo resource (vi du: lich su 1 social account)
+        - createIndex:
+            tableName: koc_audit_log
+            indexName: idx_koc_audit_log_entity
+            columns:
+              - column:
+                  name: entity_type
+              - column:
+                  name: entity_id
+        - createIndex:
+            tableName: koc_audit_log
+            indexName: idx_koc_audit_log_occurred_at
+            columns:
+              - column:
+                  name: occurred_at

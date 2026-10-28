@@ -1,11 +1,14 @@
 package com.influencer.koc.core.application.service;
 
 import com.influencer.koc.core.application.port.in.ReverifyUseCase;
+import com.influencer.koc.core.application.port.out.KocAuditLogPort;
 import com.influencer.koc.core.application.port.out.PlatformApiPort;
 import com.influencer.koc.core.application.port.out.SocialAccountRepositoryPort;
 import com.influencer.koc.core.application.port.out.TokenCipherPort;
 import com.influencer.koc.core.domain.exception.BadRequestException;
 import com.influencer.koc.core.domain.exception.SocialAccountNotFoundException;
+import com.influencer.koc.core.domain.model.KocAuditEventType;
+import com.influencer.koc.core.domain.model.KocAuditLog;
 import com.influencer.koc.core.domain.model.PlatformType;
 import com.influencer.koc.core.domain.model.SocialAccount;
 
@@ -30,15 +33,18 @@ public class ReverifyService implements ReverifyUseCase {
     private final SocialAccountRepositoryPort accounts;
     private final Map<PlatformType, PlatformApiPort> platformApis;
     private final TokenCipherPort tokenCipher;
+    private final KocAuditLogPort auditLog;
     private final Clock clock;
 
     public ReverifyService(SocialAccountRepositoryPort accounts,
                            Map<PlatformType, PlatformApiPort> platformApis,
                            TokenCipherPort tokenCipher,
+                           KocAuditLogPort auditLog,
                            Clock clock) {
         this.accounts = Objects.requireNonNull(accounts, "accounts");
         this.platformApis = Objects.requireNonNull(platformApis, "platformApis");
         this.tokenCipher = Objects.requireNonNull(tokenCipher, "tokenCipher");
+        this.auditLog = Objects.requireNonNull(auditLog, "auditLog");
         this.clock = Objects.requireNonNull(clock, "clock");
     }
 
@@ -77,14 +83,32 @@ public class ReverifyService implements ReverifyUseCase {
             accessToken = refreshed.accessToken();
         }
 
-        PlatformApiPort.PlatformUserInfo userInfo = api.fetchUserInfo(accessToken);
+        PlatformApiPort.PlatformUserInfo userInfo;
+        try {
+            userInfo = api.fetchUserInfo(accessToken);
+        } catch (RuntimeException e) {
+            auditLog.append(KocAuditLog.append(account.getKocId(),
+                    KocAuditLog.ENTITY_SOCIAL_ACCOUNT, account.getId(),
+                    KocAuditEventType.ERROR, account.getSource().name(), "FAILED", null,
+                    KocAuditLog.json("reason", "REVERIFY_FAILED", "platform", account.getPlatform()),
+                    clock.instant()));
+            throw e;
+        }
         account.applyOAuthData(
                 SocialAccount.Source.oauthSourceFor(account.getPlatform()),
                 userInfo.displayName(),
                 userInfo.followerCount(),
                 userInfo.engagementRate(),
                 clock.instant());
-        return accounts.save(account);
+        SocialAccount saved = accounts.save(account);
+        auditLog.append(KocAuditLog.append(account.getKocId(),
+                KocAuditLog.ENTITY_SOCIAL_ACCOUNT, account.getId(),
+                KocAuditEventType.OAUTH_REVERIFIED,
+                null, SocialAccount.Source.oauthSourceFor(account.getPlatform()).name(), null,
+                KocAuditLog.json("platform", account.getPlatform(), "handle", userInfo.displayName(),
+                        "followersCount", userInfo.followerCount()),
+                clock.instant()));
+        return saved;
     }
 
     @Override
@@ -97,6 +121,7 @@ public class ReverifyService implements ReverifyUseCase {
                 reverify(target.getId());
                 updated++;
             } catch (Exception e) {
+                // reverify() đã tự ghi ERROR vào koc_audit_log — chỉ thu thập messages.
                 errors.add(target.getId() + ": " + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()));
             }
         }

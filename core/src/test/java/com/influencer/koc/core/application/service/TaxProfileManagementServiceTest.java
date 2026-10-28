@@ -1,13 +1,18 @@
 package com.influencer.koc.core.application.service;
 
 import com.influencer.koc.core.application.port.in.ManageTaxProfileUseCase.UpsertCommand;
+import com.influencer.koc.core.application.port.out.KocAuditLogPort;
 import com.influencer.koc.core.application.port.out.KycGatewayPort;
 import com.influencer.koc.core.application.port.out.TaxProfileRepositoryPort;
 import com.influencer.koc.core.domain.exception.BadRequestException;
+import com.influencer.koc.core.domain.model.KocAuditEventType;
+import com.influencer.koc.core.domain.model.KocAuditLog;
 import com.influencer.koc.core.domain.model.TaxProfile;
 import com.influencer.koc.core.domain.util.DocumentHash;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -23,9 +28,10 @@ class TaxProfileManagementServiceTest {
 
     private final FakeTaxRepo taxRepo = new FakeTaxRepo();
     private final FakeKycGateway kycGateway = new FakeKycGateway();
+    private final FakeAuditLog auditLog = new FakeAuditLog();
 
     private TaxProfileManagementService service() {
-        return new TaxProfileManagementService(taxRepo, kycGateway, HMAC_KEY);
+        return new TaxProfileManagementService(taxRepo, kycGateway, auditLog, HMAC_KEY);
     }
 
     /** Kyc-service đã verify → record có documentHash. */
@@ -90,9 +96,46 @@ class TaxProfileManagementServiceTest {
 
     @Test
     void thieuHmacKey_throwsIllegalState() {
-        assertThatThrownBy(() -> new TaxProfileManagementService(taxRepo, kycGateway, " "))
+        assertThatThrownBy(() -> new TaxProfileManagementService(taxRepo, kycGateway, auditLog, " "))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("document-hmac-key");
+    }
+
+    @Test
+    void upsert_khongPII_vaGhiAudit() {
+        givenVerifiedRecord();
+
+        service().upsertMine(KOC_ID, new UpsertCommand(null, VERIFIED_ID_NUMBER, null));
+
+        assertThat(auditLog.logs).hasSize(1);
+        KocAuditLog log = auditLog.logs.get(0);
+        assertThat(log.getEventType()).isEqualTo(KocAuditEventType.TAX_PROFILE_SAVED);
+        assertThat(log.getEntityType()).isEqualTo(KocAuditLog.ENTITY_TAX_PROFILE);
+        assertThat(log.getStatusFrom()).isNull(); // lần đầu tạo
+        assertThat(log.getStatusTo()).isEqualTo("SAVED");
+        assertThat(log.getPayloadSummary()).contains("hasIdNumber\":\"true");
+        // KHÔNG PII: số CCCD/tax code không được nằm trong summary
+        assertThat(log.getPayloadSummary()).doesNotContain(VERIFIED_ID_NUMBER);
+    }
+
+    @Test
+    void beCCCDlech_ghiAuditError() {
+        givenVerifiedRecord();
+
+        assertThatThrownBy(() -> service().upsertMine(KOC_ID, new UpsertCommand(null, "999999999999", null)))
+                .isInstanceOf(BadRequestException.class);
+
+        assertThat(auditLog.logs).hasSize(1);
+        assertThat(auditLog.logs.get(0).getEventType()).isEqualTo(KocAuditEventType.ERROR);
+        assertThat(auditLog.logs.get(0).getPayloadSummary()).contains("DOCUMENT_MISMATCH");
+    }
+
+    private static final class FakeAuditLog implements KocAuditLogPort {
+        final List<KocAuditLog> logs = new ArrayList<>();
+
+        @Override public void append(KocAuditLog log) {
+            logs.add(log);
+        }
     }
 
     private static final class FakeTaxRepo implements TaxProfileRepositoryPort {
