@@ -3,6 +3,7 @@ package com.influencer.koc.core.application.service;
 import com.influencer.koc.core.application.port.in.GetSocialVideoQuery;
 import com.influencer.koc.core.application.port.out.PlatformApiPort;
 import com.influencer.koc.core.application.port.out.SocialAccountRepositoryPort;
+import com.influencer.koc.core.application.port.out.SocialPlatformRepositoryPort;
 import com.influencer.koc.core.application.port.out.TokenCipherPort;
 import com.influencer.koc.core.domain.exception.BadRequestException;
 import com.influencer.koc.core.domain.exception.SocialVerificationException;
@@ -31,15 +32,25 @@ public class SocialVideoQueryService implements GetSocialVideoQuery {
     private final Map<PlatformType, PlatformApiPort> platformApis;
     private final TokenCipherPort tokenCipher;
     private final Clock clock;
+    private final SocialPlatformRepositoryPort platforms;
 
     public SocialVideoQueryService(SocialAccountRepositoryPort accounts,
                                    Map<PlatformType, PlatformApiPort> platformApis,
                                    TokenCipherPort tokenCipher,
                                    Clock clock) {
+        this(accounts, platformApis, tokenCipher, clock, null);
+    }
+
+    public SocialVideoQueryService(SocialAccountRepositoryPort accounts,
+                                   Map<PlatformType, PlatformApiPort> platformApis,
+                                   TokenCipherPort tokenCipher,
+                                   Clock clock,
+                                   SocialPlatformRepositoryPort platforms) {
         this.accounts = Objects.requireNonNull(accounts, "accounts");
         this.platformApis = Objects.requireNonNull(platformApis, "platformApis");
         this.tokenCipher = Objects.requireNonNull(tokenCipher, "tokenCipher");
         this.clock = Objects.requireNonNull(clock, "clock");
+        this.platforms = platforms;
     }
 
     @Override
@@ -47,7 +58,19 @@ public class SocialVideoQueryService implements GetSocialVideoQuery {
         if (kocId == null || videoId == null || videoId.isBlank()) {
             throw new BadRequestException("kocId và videoId là bắt buộc");
         }
-        if (platform == null || platformApis.get(platform) == null) {
+        if (platform == null) {
+            throw new BadRequestException("Không hỗ trợ platform video query: null");
+        }
+        if (platforms != null) {
+            var capability = platforms.findByCode(platform).orElse(null);
+            if (capability == null || !capability.isEnabled()) {
+                return unavailable(kocId, platform, videoId, "PLATFORM_DISABLED");
+            }
+            if (!capability.isVerificationSupported()) {
+                return unavailable(kocId, platform, videoId, "VERIFICATION_NOT_SUPPORTED");
+            }
+        }
+        if (platformApis.get(platform) == null) {
             throw new BadRequestException("Không hỗ trợ platform video query: " + platform);
         }
         String vid = videoId.trim();
@@ -84,6 +107,12 @@ public class SocialVideoQueryService implements GetSocialVideoQuery {
 
         PlatformApiPort.PlatformVideoInfo info = api.fetchVideoInfo(accessToken, vid);
         return new VideoInfo(kocId, platform.name(), vid, true, info.exists(), info.title(),
-                info.description(), info.hashtags(), null);
+                info.description(), info.hashtags(), null,
+                info.viewCount(), info.likeCount(), info.commentCount(), info.shareCount());
+    }
+
+    private static VideoInfo unavailable(UUID kocId, PlatformType platform, String videoId, String reason) {
+        return new VideoInfo(kocId, platform == null ? null : platform.name(), videoId, false, false,
+                null, null, List.of(), reason, null, null, null, null);
     }
 }

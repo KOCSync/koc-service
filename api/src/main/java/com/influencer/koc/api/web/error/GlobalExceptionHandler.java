@@ -1,12 +1,12 @@
 package com.influencer.koc.api.web.error;
 
 import com.influencer.koc.core.domain.exception.BadRequestException;
-import com.influencer.koc.core.domain.exception.InvitationNotFoundException;
 import com.influencer.koc.core.domain.exception.KocProfileAlreadyExistsException;
 import com.influencer.koc.core.domain.exception.KocProfileNotFoundException;
 import com.influencer.koc.core.domain.exception.KycGatewayException;
 import com.influencer.koc.core.domain.exception.OperationNotPermittedException;
 import com.influencer.koc.core.domain.exception.SocialAccountNotFoundException;
+import com.influencer.koc.core.domain.exception.SocialVerificationException;
 import com.influencer.koc.core.domain.exception.TaxProfileNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
@@ -39,12 +39,12 @@ public class GlobalExceptionHandler {
 
     static {
         STATUS_BY_EXCEPTION.put(KocProfileNotFoundException.class, ErrorCode.KOC_001);
-        STATUS_BY_EXCEPTION.put(InvitationNotFoundException.class, ErrorCode.KOC_001);
         STATUS_BY_EXCEPTION.put(TaxProfileNotFoundException.class, ErrorCode.KOC_001);
         STATUS_BY_EXCEPTION.put(OperationNotPermittedException.class, ErrorCode.KOC_002);
         STATUS_BY_EXCEPTION.put(KocProfileAlreadyExistsException.class, ErrorCode.KOC_003);
         STATUS_BY_EXCEPTION.put(SocialAccountNotFoundException.class, ErrorCode.KOC_004);
         STATUS_BY_EXCEPTION.put(BadRequestException.class, ErrorCode.REQ_003);
+        STATUS_BY_EXCEPTION.put(SocialVerificationException.class, ErrorCode.KOC_006);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

@@ -36,7 +36,7 @@ apps  ──► api   ──► core
 |---------|---------|----------|
 | `core`  | Domain + application | `KocProfile`, `SocialAccount`, `TaxProfile`; use case (`port.in`), port outbound (`port.out`), `KocProfileManagementService`, `SocialOAuthService`, `ReverifyService`, `TaxProfileManagementService`, `KycFacadeService`. **Pure Java** — không phụ thuộc framework |
 | `api`   | Inbound adapter | 8 REST controllers, DTO, `GlobalExceptionHandler` (ProblemDetail), `SecurityConfig` (resource server JWKS + RBAC) |
-| `infra` | Outbound adapter | JPA/PostgreSQL, Liquibase changelog 001–009 (007–008 tạo bảng sample_deliveries, **009 đã drop** — A5 chuyển sang content-service), OAuth TikTok (`TikTokOAuthClient`, `OAuthStateService`), mã hóa token/CCCD (`AesTokenCipher`, `AesPiiCipher`), gọi kyc-service (`KycServiceAdapter`) |
+| `infra` | Outbound adapter | JPA/PostgreSQL, Liquibase changelog 001–013 (007–008 tạo bảng sample_deliveries, **009 đã drop** — A5 chuyển sang content-service, **013 disable non-TikTok platforms** — runtime chỉ TikTok enabled=true), OAuth TikTok (`TikTokOAuthClient`, `OAuthStateService`), mã hóa token/CCCD (`AesTokenCipher`, `AesPiiCipher`), gọi kyc-service (`KycServiceAdapter`) |
 | `apps`  | Bootstrap | `KocServiceApplication`, wiring bean (`UseCaseConfig`), scheduler (`ReverifyScheduler`, `InvitationExpiryScheduler`, `TaxPiiBackfillRunner`), `application.yml` |
 
 `api` và `infra` không thấy nhau; chiều phụ thuộc được Gradle ép ở compile-time.
@@ -61,13 +61,6 @@ apps  ──► api   ──► core
 | POST | `/api/v1/social-accounts/{id}/reverify` | ADMIN — gọi lại OAuth lấy số liệu thật |
 | GET | `/api/v1/social-accounts/oauth/{id}/authorize` | KOC — redirect sang TikTok |
 | GET | `/api/v1/social-accounts/oauth/callback` | public — TikTok redirect về |
-| POST | `/api/v1/invitations` | BUSINESS, ADMIN — gửi lời mời (MOCK, FR-06) |
-| GET | `/api/v1/invitations` | KOC, ADMIN |
-| GET | `/api/v1/invitations/business` | BUSINESS, ADMIN |
-| GET | `/api/v1/invitations/{id}` | KOC, ADMIN |
-| PUT | `/api/v1/invitations/{id}/confirm-knowledge` | KOC, ADMIN |
-| PUT | `/api/v1/invitations/{id}/accept` · `/reject` | KOC, ADMIN |
-| PUT | `/api/v1/invitations/{id}/cancel` | BUSINESS, ADMIN |
 | PUT | `/api/v1/tax-profiles/mine` | KOC, ADMIN |
 | GET | `/api/v1/tax-profiles/mine` | KOC, ADMIN — CCCD trả về dạng mask `0792****78` |
 | GET | `/api/v1/tax-profiles/koc/{kocId}` | ADMIN |

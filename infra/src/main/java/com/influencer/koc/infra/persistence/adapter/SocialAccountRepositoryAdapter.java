@@ -70,7 +70,7 @@ public class SocialAccountRepositoryAdapter implements SocialAccountRepositoryPo
     @Override
     public List<SocialAccount> findReverifyTargets() {
         return jpaRepository
-                .findBySourceAndOauthTokenEncryptedNotNull(SocialAccount.Source.OAUTH_TIKTOK)
+                .findByOauthTokenEncryptedNotNull()
                 .stream()
                 .map(SocialAccountEntity::toDomain)
                 .toList();

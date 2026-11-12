@@ -5,6 +5,7 @@ import com.influencer.koc.core.application.port.out.KocAuditLogPort;
 import com.influencer.koc.core.application.port.out.OAuthStateStorePort;
 import com.influencer.koc.core.application.port.out.PlatformApiPort;
 import com.influencer.koc.core.application.port.out.SocialAccountRepositoryPort;
+import com.influencer.koc.core.application.port.out.SocialPlatformRepositoryPort;
 import com.influencer.koc.core.application.port.out.TokenCipherPort;
 import com.influencer.koc.core.domain.exception.BadRequestException;
 import com.influencer.koc.core.domain.exception.OperationNotPermittedException;
@@ -43,6 +44,7 @@ public class SocialOAuthService implements SocialOAuthUseCase {
     private final TokenCipherPort tokenCipher;
     private final KocAuditLogPort auditLog;
     private final Clock clock;
+    private final SocialPlatformRepositoryPort platforms;
 
     private final SecureRandom secureRandom = new SecureRandom();
 
@@ -52,12 +54,23 @@ public class SocialOAuthService implements SocialOAuthUseCase {
                               TokenCipherPort tokenCipher,
                               KocAuditLogPort auditLog,
                               Clock clock) {
+        this(accounts, stateStore, platformApis, tokenCipher, auditLog, clock, null);
+    }
+
+    public SocialOAuthService(SocialAccountRepositoryPort accounts,
+                              OAuthStateStorePort stateStore,
+                              Map<PlatformType, PlatformApiPort> platformApis,
+                              TokenCipherPort tokenCipher,
+                              KocAuditLogPort auditLog,
+                              Clock clock,
+                              SocialPlatformRepositoryPort platforms) {
         this.accounts = Objects.requireNonNull(accounts, "accounts");
         this.stateStore = Objects.requireNonNull(stateStore, "stateStore");
         this.platformApis = Objects.requireNonNull(platformApis, "platformApis");
         this.tokenCipher = Objects.requireNonNull(tokenCipher, "tokenCipher");
         this.auditLog = Objects.requireNonNull(auditLog, "auditLog");
         this.clock = Objects.requireNonNull(clock, "clock");
+        this.platforms = platforms;
     }
 
     @Override
@@ -67,6 +80,7 @@ public class SocialOAuthService implements SocialOAuthUseCase {
         if (!account.getKocId().equals(kocId)) {
             throw new OperationNotPermittedException("Bạn không sở hữu tài khoản MXH này");
         }
+        requireEnabled(account.getPlatform());
         PlatformApiPort api = platformApis.get(account.getPlatform());
         if (api == null) {
             throw new BadRequestException(
@@ -140,6 +154,12 @@ public class SocialOAuthService implements SocialOAuthUseCase {
                         "followersCount", userInfo.followerCount()),
                 now));
         return saved;
+    }
+
+    private void requireEnabled(PlatformType code) {
+        if (platforms != null && !platforms.findByCode(code).map(p -> p.isEnabled()).orElse(false)) {
+            throw new OperationNotPermittedException("Platform đang bị tắt: " + code);
+        }
     }
 
     /** PKCE code_verifier: 64 ký tự base64url (RFC 7636 cho phép 43–128). */

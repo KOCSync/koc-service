@@ -1,0 +1,31 @@
+databaseChangeLog:
+  - changeSet:
+      id: 012-retention-outbox
+      author: koc-service
+      changes:
+        - createTable:
+            tableName: retention_outbox
+            columns:
+              - column: { name: event_id, type: uuid, constraints: { primaryKey: true, nullable: false } }
+              - column: { name: aggregate_id, type: uuid, constraints: { nullable: false } }
+              - column: { name: routing_key, type: varchar(80), constraints: { nullable: false } }
+              - column: { name: payload, type: text, constraints: { nullable: false } }
+              - column: { name: occurred_at, type: timestamp, constraints: { nullable: false } }
+              - column: { name: published_at, type: timestamp }
+              - column: { name: attempts, type: integer, defaultValueNumeric: 0, constraints: { nullable: false } }
+        - createIndex:
+            tableName: retention_outbox
+            indexName: idx_koc_retention_outbox_pending
+            columns:
+              - column: { name: occurred_at }
+        - sql:
+            sql: |
+              INSERT INTO retention_outbox(event_id, aggregate_id, routing_key, payload, occurred_at, attempts)
+              SELECT md5(koc_id::text || ':profile-deleted')::uuid, koc_id, 'koc.profile.deleted',
+                     json_build_object('eventId', md5(koc_id::text || ':profile-deleted')::uuid,
+                                       'kocId', koc_id,
+                                       'occurredAt', occurred_at AT TIME ZONE 'UTC')::text,
+                     occurred_at, 0
+                FROM koc_audit_log
+               WHERE event_type = 'PROFILE_DELETED' AND koc_id IS NOT NULL
+              ON CONFLICT (event_id) DO NOTHING;

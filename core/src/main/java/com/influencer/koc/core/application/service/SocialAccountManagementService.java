@@ -4,6 +4,7 @@ import com.influencer.koc.core.application.port.in.ManageSocialAccountUseCase;
 import com.influencer.koc.core.application.port.out.KocAuditLogPort;
 import com.influencer.koc.core.application.port.out.PendingFinalVerifyPort;
 import com.influencer.koc.core.application.port.out.SocialAccountRepositoryPort;
+import com.influencer.koc.core.application.port.out.SocialPlatformRepositoryPort;
 import com.influencer.koc.core.domain.exception.OperationNotPermittedException;
 import com.influencer.koc.core.domain.exception.SocialAccountNotFoundException;
 import com.influencer.koc.core.domain.model.KocAuditEventType;
@@ -25,19 +26,30 @@ public class SocialAccountManagementService implements ManageSocialAccountUseCas
     private final PendingFinalVerifyPort pendingFinalVerify;
     private final KocAuditLogPort auditLog;
     private final Clock clock;
+    private final SocialPlatformRepositoryPort platforms;
 
     public SocialAccountManagementService(SocialAccountRepositoryPort repository,
                                           PendingFinalVerifyPort pendingFinalVerify,
                                           KocAuditLogPort auditLog,
                                           Clock clock) {
+        this(repository, pendingFinalVerify, auditLog, clock, null);
+    }
+
+    public SocialAccountManagementService(SocialAccountRepositoryPort repository,
+                                          PendingFinalVerifyPort pendingFinalVerify,
+                                          KocAuditLogPort auditLog,
+                                          Clock clock,
+                                          SocialPlatformRepositoryPort platforms) {
         this.repository = Objects.requireNonNull(repository, "repository");
         this.pendingFinalVerify = Objects.requireNonNull(pendingFinalVerify, "pendingFinalVerify");
         this.auditLog = Objects.requireNonNull(auditLog, "auditLog");
         this.clock = Objects.requireNonNull(clock, "clock");
+        this.platforms = platforms;
     }
 
     @Override
     public SocialAccount create(UUID kocId, CreateCommand command) {
+        requireEnabled(command.platform());
         SocialAccount account = SocialAccount.create(
                 kocId, command.platform(), command.handle(), clock.instant());
         SocialAccount saved = repository.save(account);
@@ -67,7 +79,7 @@ public class SocialAccountManagementService implements ManageSocialAccountUseCas
     public void delete(UUID id, UUID kocId, boolean isAdmin) {
         SocialAccount account = findOwned(id, kocId, isAdmin);
         // R9: KOC không được xoá tài khoản TikTok nếu còn post chưa final-verify.
-        if (account.getPlatform() == PlatformType.TIKTOK && !isAdmin) {
+        if (verificationSupported(account.getPlatform()) && !isAdmin) {
             if (pendingFinalVerify.hasPending(account.getKocId())) {
                 auditLog.append(KocAuditLog.append(account.getKocId(),
                         KocAuditLog.ENTITY_SOCIAL_ACCOUNT, account.getId(),
@@ -117,5 +129,16 @@ public class SocialAccountManagementService implements ManageSocialAccountUseCas
             throw new OperationNotPermittedException("Chỉ chủ tài khoản mới được thao tác");
         }
         return account;
+    }
+
+    private void requireEnabled(PlatformType code) {
+        if (platforms != null && !platforms.findByCode(code).map(p -> p.isEnabled()).orElse(false)) {
+            throw new OperationNotPermittedException("Platform đang bị tắt: " + code);
+        }
+    }
+
+    private boolean verificationSupported(PlatformType code) {
+        return platforms == null ? code == PlatformType.TIKTOK
+                : platforms.findByCode(code).map(p -> p.isVerificationSupported()).orElse(false);
     }
 }

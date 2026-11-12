@@ -19,9 +19,13 @@ public interface GetSocialVideoQuery {
      * @param platform platform của bài đăng — chọn OAuth account đúng loại
      * @param reason   chỉ có khi available=false:
      *                 NO_TIKTOK_ACCOUNT / NO_TOKEN / TOKEN_EXPIRED_NO_REFRESH...
+     * @param viewCount/likeCount/commentCount/shareCount hiệu suất bài đo tại
+     *        thời điểm tra cứu (null = API không trả) — đầu vào chống gian lận
+     *        hiện nay của content-service (final-verify + reputation).
      */
     record VideoInfo(UUID kocId, String platform, String videoId, boolean available, boolean exists,
-                     String title, String description, List<String> hashtags, String reason) {
+                     String title, String description, List<String> hashtags, String reason,
+                     Integer viewCount, Integer likeCount, Integer commentCount, Integer shareCount) {
     }
 
     VideoInfo getVideo(UUID kocId, PlatformType platform, String videoId);

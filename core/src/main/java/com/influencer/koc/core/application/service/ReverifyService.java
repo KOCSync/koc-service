@@ -4,6 +4,7 @@ import com.influencer.koc.core.application.port.in.ReverifyUseCase;
 import com.influencer.koc.core.application.port.out.KocAuditLogPort;
 import com.influencer.koc.core.application.port.out.PlatformApiPort;
 import com.influencer.koc.core.application.port.out.SocialAccountRepositoryPort;
+import com.influencer.koc.core.application.port.out.SocialPlatformRepositoryPort;
 import com.influencer.koc.core.application.port.out.TokenCipherPort;
 import com.influencer.koc.core.domain.exception.BadRequestException;
 import com.influencer.koc.core.domain.exception.SocialAccountNotFoundException;
@@ -35,23 +36,37 @@ public class ReverifyService implements ReverifyUseCase {
     private final TokenCipherPort tokenCipher;
     private final KocAuditLogPort auditLog;
     private final Clock clock;
+    private final SocialPlatformRepositoryPort platforms;
 
     public ReverifyService(SocialAccountRepositoryPort accounts,
                            Map<PlatformType, PlatformApiPort> platformApis,
                            TokenCipherPort tokenCipher,
                            KocAuditLogPort auditLog,
                            Clock clock) {
+        this(accounts, platformApis, tokenCipher, auditLog, clock, null);
+    }
+
+    public ReverifyService(SocialAccountRepositoryPort accounts,
+                           Map<PlatformType, PlatformApiPort> platformApis,
+                           TokenCipherPort tokenCipher,
+                           KocAuditLogPort auditLog,
+                           Clock clock,
+                           SocialPlatformRepositoryPort platforms) {
         this.accounts = Objects.requireNonNull(accounts, "accounts");
         this.platformApis = Objects.requireNonNull(platformApis, "platformApis");
         this.tokenCipher = Objects.requireNonNull(tokenCipher, "tokenCipher");
         this.auditLog = Objects.requireNonNull(auditLog, "auditLog");
         this.clock = Objects.requireNonNull(clock, "clock");
+        this.platforms = platforms;
     }
 
     @Override
     public SocialAccount reverify(UUID socialAccountId) {
         SocialAccount account = accounts.findById(socialAccountId)
                 .orElseThrow(() -> new SocialAccountNotFoundException(socialAccountId));
+        if (platforms != null && !platforms.findByCode(account.getPlatform()).map(p -> p.isEnabled()).orElse(false)) {
+            throw new BadRequestException("Platform đang bị tắt: " + account.getPlatform());
+        }
 
         if (account.getOauthTokenEncrypted() == null) {
             throw new BadRequestException("Tài khoản chưa lưu token OAuth — cần Connect "

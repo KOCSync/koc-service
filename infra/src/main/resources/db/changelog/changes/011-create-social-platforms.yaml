@@ -1,0 +1,18 @@
+databaseChangeLog:
+  - changeSet:
+      id: 011-create-social-platforms
+      author: codex
+      changes:
+        - createTable:
+            tableName: social_platforms
+            columns:
+              - column: { name: code, type: varchar(32), constraints: { primaryKey: true, nullable: false } }
+              - column: { name: display_name, type: varchar(100), constraints: { nullable: false } }
+              - column: { name: enabled, type: boolean, defaultValueBoolean: true, constraints: { nullable: false } }
+              - column: { name: verification_supported, type: boolean, defaultValueBoolean: false, constraints: { nullable: false } }
+              - column: { name: created_at, type: timestamp, defaultValueComputed: CURRENT_TIMESTAMP, constraints: { nullable: false } }
+              - column: { name: updated_at, type: timestamp, defaultValueComputed: CURRENT_TIMESTAMP, constraints: { nullable: false } }
+        - insert: { tableName: social_platforms, columns: [ { column: { name: code, value: TIKTOK } }, { column: { name: display_name, value: TikTok } }, { column: { name: enabled, valueBoolean: true } }, { column: { name: verification_supported, valueBoolean: true } } ] }
+        - insert: { tableName: social_platforms, columns: [ { column: { name: code, value: FACEBOOK } }, { column: { name: display_name, value: Facebook } }, { column: { name: enabled, valueBoolean: true } }, { column: { name: verification_supported, valueBoolean: false } } ] }
+        - insert: { tableName: social_platforms, columns: [ { column: { name: code, value: INSTAGRAM } }, { column: { name: display_name, value: Instagram } }, { column: { name: enabled, valueBoolean: true } }, { column: { name: verification_supported, valueBoolean: false } } ] }
+        - insert: { tableName: social_platforms, columns: [ { column: { name: code, value: YOUTUBE } }, { column: { name: display_name, value: YouTube } }, { column: { name: enabled, valueBoolean: true } }, { column: { name: verification_supported, valueBoolean: false } } ] }

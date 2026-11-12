@@ -9,15 +9,15 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Gọi Facebook Graph API (Meta) — User Token scope {@code user_posts}:
- * KOC KHÔNG cần Facebook Page/Business, chỉ login Facebook để cấp quyền đọc bài.
+ * Gá»i Facebook Graph API (Meta) â€” User Token scope {@code user_posts}:
+ * KOC KHÃ”NG cáº§n Facebook Page/Business, chá»‰ login Facebook Ä‘á»ƒ cáº¥p quyá»n Ä‘á»c bÃ i.
  *
  * <ul>
- *   <li>OAuth: dialog + access_token (chỉ code→token, không PKCE).</li>
- *   <li>Token hết hạn: fb_exchange_token (long-lived ~60 ngày).</li>
- *   <li>Metrics: Graph API không trả follower của user cá nhân → followerCount
- *       null, engagement để KOC thay bằng OAuth Facebook Page (tương lai).</li>
- *   <li>Verify bài: {@code /me/posts} (user_posts) tìm id bài + message.</li>
+ *   <li>OAuth: dialog + access_token (chá»‰ codeâ†’token, khÃ´ng PKCE).</li>
+ *   <li>Token háº¿t háº¡n: fb_exchange_token (long-lived ~60 ngÃ y).</li>
+ *   <li>Metrics: Graph API khÃ´ng tráº£ follower cá»§a user cÃ¡ nhÃ¢n â†’ followerCount
+ *       null, engagement Ä‘á»ƒ KOC thay báº±ng OAuth Facebook Page (tÆ°Æ¡ng lai).</li>
+ *   <li>Verify bÃ i: {@code /me/posts} (user_posts) tÃ¬m id bÃ i + message.</li>
  * </ul>
  */
 @Component
@@ -61,7 +61,7 @@ public class FacebookGraphApiClient implements PlatformApiPort {
 
     @Override
     public PlatformToken refreshAccessToken(String refreshToken) {
-        // fb_exchange_token: đổi token cũ (60 ngày) lấy long-lived token mới.
+        // fb_exchange_token: Ä‘á»•i token cÅ© (60 ngÃ y) láº¥y long-lived token má»›i.
         return exchangeToken(properties.baseUrl()
                 + "/oauth/access_token"
                 + "?grant_type=fb_exchange_token"
@@ -78,7 +78,7 @@ public class FacebookGraphApiClient implements PlatformApiPort {
 
         if (response == null || !(response.get("access_token") instanceof String accessToken)
                 || accessToken.isBlank()) {
-            throw new IllegalStateException("Không lấy được access_token từ Facebook: " + response);
+            throw new IllegalStateException("KhÃ´ng láº¥y Ä‘Æ°á»£c access_token tá»« Facebook: " + response);
         }
         Long expires = MetaGraphSupport.toLong(response.get("expires_in"));
         return new PlatformToken(accessToken, null, expires);
@@ -87,7 +87,7 @@ public class FacebookGraphApiClient implements PlatformApiPort {
     @Override
     @SuppressWarnings("unchecked")
     public PlatformUserInfo fetchUserInfo(String accessToken) {
-        // user_posts: chỉ public_profile (id, name) — không có follower_count user cá nhân.
+        // user_posts: chá»‰ public_profile (id, name) â€” khÃ´ng cÃ³ follower_count user cÃ¡ nhÃ¢n.
         Map<String, Object> user = restClient.get()
                 .uri(properties.baseUrl() + "/me?fields=id,name")
                 .header("Authorization", "Bearer " + accessToken)
@@ -95,15 +95,15 @@ public class FacebookGraphApiClient implements PlatformApiPort {
                 .body(Map.class);
 
         if (user == null || user.get("name") == null) {
-            throw new IllegalStateException("Facebook không trả được user info: " + user);
+            throw new IllegalStateException("Facebook khÃ´ng tráº£ Ä‘Æ°á»£c user info: " + user);
         }
         return new PlatformUserInfo(String.valueOf(user.get("name")), null, null);
     }
 
     /**
-     * BIZ-5 (multi-platform) — tìm bài theo id qua {@code /me/posts} (phân trang
-     * tối đa MAX_PAGES). Facebook post không title; description = message,
-     * hashtags bóc từ message.
+     * BIZ-5 (multi-platform) â€” tÃ¬m bÃ i theo id qua {@code /me/posts} (phÃ¢n trang
+     * tá»‘i Ä‘a MAX_PAGES). Facebook post khÃ´ng title; description = message,
+     * hashtags bÃ³c tá»« message.
      */
     @Override
     public PlatformVideoInfo fetchVideoInfo(String accessToken, String videoId) {
@@ -116,22 +116,22 @@ public class FacebookGraphApiClient implements PlatformApiPort {
                     .body(Map.class);
 
             if (response == null) {
-                throw new IllegalStateException("Facebook /me/posts trả về rỗng");
+                throw new IllegalStateException("Facebook /me/posts tráº£ vá» rá»—ng");
             }
             for (Map<String, Object> post : MetaGraphSupport.listOf(response.get("data"))) {
                 if (videoId.equals(post.get("id"))) {
                     String message = post.get("message") == null ? null : post.get("message").toString();
                     return new PlatformVideoInfo(videoId, true, null, message,
-                            MetaGraphSupport.extractHashtags(message));
+                            MetaGraphSupport.extractHashtags(message), null, null, null, null);
                 }
             }
             String next = response.get("paging") instanceof Map<?, ?> paging
                     && paging.get("next") != null ? paging.get("next").toString() : null;
             if (next == null) {
-                return new PlatformVideoInfo(videoId, false, null, null, List.of());
+                return new PlatformVideoInfo(videoId, false, null, null, List.of(), null, null, null, null);
             }
             url = next;
         }
-        return new PlatformVideoInfo(videoId, false, null, null, List.of());
+        return new PlatformVideoInfo(videoId, false, null, null, List.of(), null, null, null, null);
     }
 }

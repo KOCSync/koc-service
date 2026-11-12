@@ -20,4 +20,6 @@ public interface SocialAccountJpaRepository extends JpaRepository<SocialAccountE
 
     /** Re-verify (A4): account OAuth đã lưu token mã hóa. */
     List<SocialAccountEntity> findBySourceAndOauthTokenEncryptedNotNull(SocialAccount.Source source);
+
+    List<SocialAccountEntity> findByOauthTokenEncryptedNotNull();
 }

@@ -19,6 +19,7 @@ public class KocAuditLog {
 
     public static final String ENTITY_KOC_PROFILE = "KOC_PROFILE";
     public static final String ENTITY_SOCIAL_ACCOUNT = "SOCIAL_ACCOUNT";
+    public static final String ENTITY_SOCIAL_PLATFORM = "SOCIAL_PLATFORM";
     public static final String ENTITY_TAX_PROFILE = "TAX_PROFILE";
 
     private final UUID id;

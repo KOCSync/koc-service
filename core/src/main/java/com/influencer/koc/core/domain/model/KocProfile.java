@@ -2,6 +2,7 @@ package com.influencer.koc.core.domain.model;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -113,6 +114,45 @@ public class KocProfile {
                 && category != null && !category.isBlank()
                 && location != null && !location.isBlank()
                 && baseRate != null;
+    }
+
+    /**
+     * Chống gian lận — cập nhật reputation từ kết quả final-verify post của
+     * content-service (internal call).
+     * Scale 0.00..5.00:
+     * <ul>
+     *   <li>pass: điểm mới = trung bình của điểm cũ và tín hiệu
+     *       {@code engagementRate/2} (engagement 10% → 5 điểm tối đa)</li>
+     *   <li>fail (bài xoá / keyword sai / R9): trừ 0.5, tối thiểu 0</li>
+     * </ul>
+     */
+    public void acceptReputationSignal(java.math.BigDecimal engagementRate, boolean passed,
+                                       Instant now) {
+        Objects.requireNonNull(now, "now");
+        java.math.BigDecimal signal;
+        if (passed) {
+            if (engagementRate == null || engagementRate.signum() < 0) {
+                signal = java.math.BigDecimal.ONE;
+            } else {
+                signal = engagementRate.divide(java.math.BigDecimal.TWO, 2,
+                        java.math.RoundingMode.HALF_UP);
+            }
+            java.math.BigDecimal merged = reputationScore
+                    .add(signal.min(java.math.BigDecimal.valueOf(5)))
+                    .divide(java.math.BigDecimal.TWO, 2, java.math.RoundingMode.HALF_UP)
+                    .min(java.math.BigDecimal.valueOf(5));
+            reputationScore = merged;
+        } else {
+            reputationScore = reputationScore
+                    .subtract(java.math.BigDecimal.valueOf(0.5))
+                    .max(java.math.BigDecimal.ZERO);
+        }
+        updatedAt = now;
+    }
+
+    public boolean isEligibleForInvitation(List<SocialAccount> socialAccounts) {
+        return isProfileCompleted() && socialAccounts.stream()
+                .anyMatch(account -> account.getVerifiedAt() != null);
     }
 
     public UUID getId() {

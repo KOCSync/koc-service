@@ -3,200 +3,113 @@ package com.influencer.koc.infra.social;
 import com.influencer.koc.core.application.port.out.PlatformApiPort;
 import com.influencer.koc.core.domain.model.PlatformType;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Gọi TikTok OAuth API — RestClient. Client key/secret lấy từ application.yml.
- */
 @Component
 public class TikTokOAuthClient implements PlatformApiPort {
-
     private final SocialOAuthProperties properties;
     private final RestClient restClient;
 
     public TikTokOAuthClient(SocialOAuthProperties properties) {
         this.properties = properties;
-        this.restClient = RestClient.create();
+        var factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(5000);
+        factory.setReadTimeout(10000);
+        this.restClient = RestClient.builder().requestFactory(factory).build();
     }
 
-    @Override
-    public PlatformType platform() {
-        return PlatformType.TIKTOK;
-    }
+    @Override public PlatformType platform() { return PlatformType.TIKTOK; }
 
     @Override
     public String buildAuthUrl(String state, String codeChallenge) {
-        return properties.authUrl()
-                + "?client_key=" + properties.clientKey()
-                + "&scope=user.info.basic,user.info.stats,video.list"
-                + "&response_type=code"
-                + "&redirect_uri=" + encode(properties.redirectUri())
-                + "&state=" + state
-                + "&code_challenge=" + codeChallenge
-                + "&code_challenge_method=S256";
+        return properties.authUrl() + "?client_key=" + properties.clientKey()
+                + "&scope=user.info.basic,user.info.stats,video.list&response_type=code"
+                + "&redirect_uri=" + encode(properties.redirectUri()) + "&state=" + state
+                + "&code_challenge=" + codeChallenge + "&code_challenge_method=S256";
     }
 
     @Override
     public PlatformToken exchangeCode(String code, String codeVerifier) {
         MultiValueMap<String, String> body = new LinkedMultiValueMap<>();
-        body.add("client_key", properties.clientKey());
-        body.add("client_secret", properties.clientSecret());
-        body.add("code", code);
-        body.add("grant_type", "authorization_code");
-        body.add("redirect_uri", properties.redirectUri());
-        body.add("code_verifier", codeVerifier);
+        body.add("client_key", properties.clientKey()); body.add("client_secret", properties.clientSecret());
+        body.add("code", code); body.add("grant_type", "authorization_code");
+        body.add("redirect_uri", properties.redirectUri()); body.add("code_verifier", codeVerifier);
         return requestToken(body);
     }
 
     @Override
     public PlatformToken refreshAccessToken(String refreshToken) {
         MultiValueMap<String, String> body = new LinkedMultiValueMap<>();
-        body.add("client_key", properties.clientKey());
-        body.add("client_secret", properties.clientSecret());
-        body.add("grant_type", "refresh_token");
-        body.add("refresh_token", refreshToken);
+        body.add("client_key", properties.clientKey()); body.add("client_secret", properties.clientSecret());
+        body.add("grant_type", "refresh_token"); body.add("refresh_token", refreshToken);
         return requestToken(body);
     }
 
     private PlatformToken requestToken(MultiValueMap<String, String> body) {
-        Map<String, Object> response = restClient.post()
-                .uri(properties.tokenUrl())
-                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
-                .body(body)
-                .retrieve()
-                .body(Map.class);
-
-        if (response == null || !(response.get("access_token") instanceof String accessToken)
-                || accessToken.isBlank()) {
-            throw new IllegalStateException("Không lấy được access_token từ TikTok: " + response);
+        Map<String, Object> response = restClient.post().uri(properties.tokenUrl())
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED).body(body).retrieve().body(Map.class);
+        if (response == null || !(response.get("access_token") instanceof String token) || token.isBlank()) {
+            throw new IllegalStateException("TikTok did not return an access token");
         }
-        String refresh = response.get("refresh_token") instanceof String r && !r.isBlank() ? r : null;
-        Long expires = toLong(response.get("expires_in"));
-        return new PlatformToken(accessToken, refresh, expires);
+        String refresh = response.get("refresh_token") instanceof String value && !value.isBlank() ? value : null;
+        return new PlatformToken(token, refresh, toLong(response.get("expires_in")));
     }
 
     @Override
     public PlatformUserInfo fetchUserInfo(String accessToken) {
         Map<String, Object> response = restClient.get()
                 .uri(properties.userInfoUrl() + "?fields=display_name,follower_count,likes_count")
-                .header("Authorization", "Bearer " + accessToken)
-                .retrieve()
-                .body(Map.class);
-
-        if (response == null || !response.containsKey("data")) {
-            throw new IllegalStateException("Không lấy được user info từ TikTok: " + response);
-        }
-
-        // Response format: {"data": {"user": {...}}} — field nằm dưới data.user.
-        @SuppressWarnings("unchecked")
-        Map<String, Object> data = (Map<String, Object>) response.get("data");
-        @SuppressWarnings("unchecked")
-        Map<String, Object> user = data == null ? null : (Map<String, Object>) data.get("user");
-        if (user == null) {
-            throw new IllegalStateException("TikTok response thiếu data.user: " + response);
-        }
-
-        String displayName = (String) user.get("display_name");
-        Integer followerCount = toInt(user.get("follower_count"));
-        Long likesCount = toLong(user.get("likes_count"));
-
-        return new PlatformUserInfo(displayName, followerCount, likesCount);
+                .header("Authorization", "Bearer " + accessToken).retrieve().body(Map.class);
+        Map<String, Object> data = response != null && response.get("data") instanceof Map<?, ?> value ? cast(value) : null;
+        Map<String, Object> user = data != null && data.get("user") instanceof Map<?, ?> value ? cast(value) : null;
+        if (user == null) throw new IllegalStateException("TikTok response is missing data.user");
+        return new PlatformUserInfo(text(user, "display_name"), toInt(user.get("follower_count")),
+                toLong(user.get("likes_count")));
     }
 
-    /** BIZ-5 — quét danh sách video (v2/video/list, fields=id,title,video_description,hashtag_name_list, phân trang). */
+    /** Query Videos proves the ID belongs to the user represented by the access token. */
     @Override
     public PlatformVideoInfo fetchVideoInfo(String accessToken, String videoId) {
-        String cursor = "0";
-        for (int page = 0; page < MAX_VIDEO_PAGES; page++) {
-            Map<String, Object> response = restClient.get()
-                    .uri("https://open.tiktokapis.com/v2/video/list/?fields=id,title,video_description,hashtag_name_list"
-                            + "&max_count=" + VIDEO_PAGE_SIZE + "&cursor=" + cursor)
-                    .header("Authorization", "Bearer " + accessToken)
-                    .retrieve()
-                    .body(Map.class);
-
-            if (response == null) {
-                throw new IllegalStateException("TikTok video/list trả về rỗng");
-            }
-            Map<String, Object> error = response.get("error") instanceof Map<?, ?> e
-                    ? castMap(e) : null;
-            if (error != null && !isZeroCode(error.get("code"))) {
-                throw new IllegalStateException("TikTok video/list lỗi: " + error);
-            }
-            @SuppressWarnings("unchecked")
-            Map<String, Object> data = response.get("data") instanceof Map<?, ?> d
-                    ? castMap(d) : null;
-            if (data == null) {
-                return new PlatformVideoInfo(videoId, false, null, null, List.of());
-            }
-            if (data.get("videos") instanceof List<?> videos) {
-                for (Object item : videos) {
-                    Map<String, Object> video = item instanceof Map<?, ?> v ? castMap(v) : null;
-                    if (video != null && videoId.equals(String.valueOf(video.get("id")))) {
-                        String title = video.get("title") == null ? null : video.get("title").toString();
-                        String desc = video.get("video_description") == null ? null : video.get("video_description").toString();
-                        @SuppressWarnings("unchecked")
-                        List<String> hashtags = video.get("hashtag_name_list") instanceof List<?> h
-                                ? h.stream().map(Object::toString).toList()
-                                : List.of();
-                        return new PlatformVideoInfo(videoId, true, title, desc, hashtags);
-                    }
+        Map<String, Object> response = restClient.post()
+                .uri("https://open.tiktokapis.com/v2/video/query/?fields=id,title,video_description,hashtag_name_list,view_count,like_count,comment_count,share_count")
+                .header("Authorization", "Bearer " + accessToken).contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("filters", Map.of("video_ids", List.of(videoId))))
+                .retrieve().body(Map.class);
+        if (response == null) throw new IllegalStateException("TikTok video/query returned no body");
+        Map<String, Object> error = response.get("error") instanceof Map<?, ?> value ? cast(value) : null;
+        if (error != null && !isZero(error.get("code"))) {
+            throw new IllegalStateException("TikTok video/query error: " + error);
+        }
+        Map<String, Object> data = response.get("data") instanceof Map<?, ?> value ? cast(value) : null;
+        if (data != null && data.get("videos") instanceof List<?> videos) {
+            for (Object item : videos) {
+                Map<String, Object> video = item instanceof Map<?, ?> value ? cast(value) : null;
+                if (video != null && videoId.equals(String.valueOf(video.get("id")))) {
+                    List<String> hashtags = video.get("hashtag_name_list") instanceof List<?> values
+                            ? values.stream().map(Object::toString).toList() : List.of();
+                    return new PlatformVideoInfo(videoId, true, text(video, "title"),
+                            text(video, "video_description"), hashtags, toInt(video.get("view_count")),
+                            toInt(video.get("like_count")), toInt(video.get("comment_count")),
+                            toInt(video.get("share_count")));
                 }
             }
-            boolean hasMore = Boolean.TRUE.equals(data.get("has_more"));
-            if (!hasMore) {
-                return new PlatformVideoInfo(videoId, false, null, null, List.of());
-            }
-            cursor = String.valueOf(data.getOrDefault("cursor", "0"));
         }
-        return new PlatformVideoInfo(videoId, false, null, null, List.of());
+        return new PlatformVideoInfo(videoId, false, null, null, List.of(), null, null, null, null);
     }
 
-    private static final int MAX_VIDEO_PAGES = 20;
-
-    private static final int VIDEO_PAGE_SIZE = 50;
-
-    @SuppressWarnings("unchecked")
-    private static Map<String, Object> castMap(Map<?, ?> map) {
-        return (Map<String, Object>) map;
-    }
-
-    private static boolean isZeroCode(Object code) {
-        if (code == null) {
-            return true;
-        }
-        try {
-            return Long.parseLong(code.toString()) == 0L;
-        } catch (NumberFormatException e) {
-            return false;
-        }
-    }
-
-    private static String encode(String value) {
-        try {
-            return java.net.URLEncoder.encode(value, java.nio.charset.StandardCharsets.UTF_8);
-        } catch (Exception e) {
-            return value;
-        }
-    }
-
-    private static Integer toInt(Object value) {
-        if (value == null) return null;
-        if (value instanceof Integer i) return i;
-        if (value instanceof Number n) return n.intValue();
-        return Integer.parseInt(value.toString());
-    }
-
-    private static Long toLong(Object value) {
-        if (value == null) return null;
-        if (value instanceof Long l) return l;
-        if (value instanceof Number n) return n.longValue();
-        return Long.parseLong(value.toString());
-    }
+    private static String text(Map<String, Object> map, String key) { return map.get(key) == null ? null : map.get(key).toString(); }
+    @SuppressWarnings("unchecked") private static Map<String, Object> cast(Map<?, ?> map) { return (Map<String, Object>) map; }
+    private static boolean isZero(Object value) { try { return value == null || Long.parseLong(value.toString()) == 0; } catch (NumberFormatException e) { return false; } }
+    private static String encode(String value) { return URLEncoder.encode(value, StandardCharsets.UTF_8); }
+    private static Integer toInt(Object value) { if (value == null) return null; try { return value instanceof Number n ? n.intValue() : Integer.parseInt(value.toString()); } catch (NumberFormatException e) { return null; } }
+    private static Long toLong(Object value) { if (value == null) return null; try { return value instanceof Number n ? n.longValue() : Long.parseLong(value.toString()); } catch (NumberFormatException e) { return null; } }
 }

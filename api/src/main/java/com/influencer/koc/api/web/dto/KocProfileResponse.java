@@ -26,6 +26,7 @@ public record KocProfileResponse(
         BigDecimal reputationScore,
         String avatarUrl,
         String kycStatus,
+        boolean eligibleForInvitation,
         Instant createdAt,
         Instant updatedAt,
         List<SocialAccountResponse> socialAccounts) {
@@ -39,6 +40,7 @@ public record KocProfileResponse(
                 profile.getDemographics(), profile.getReputationScore(),
                 profile.getAvatarUrl(),
                 kycStatus,
+                profile.isEligibleForInvitation(socialAccounts == null ? List.of() : socialAccounts),
                 profile.getCreatedAt(), profile.getUpdatedAt(),
                 socialAccounts == null ? List.of()
                         : socialAccounts.stream().map(SocialAccountResponse::of).toList());
@@ -50,6 +52,7 @@ public record KocProfileResponse(
             return this;
         }
         return new KocProfileResponse(id, userId, fullName, bio, category, location, baseRate,
-                demographics, reputationScore, null, kycStatus, createdAt, updatedAt, socialAccounts);
+                demographics, reputationScore, null, kycStatus, eligibleForInvitation,
+                createdAt, updatedAt, socialAccounts);
     }
 }

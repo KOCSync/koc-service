@@ -5,6 +5,7 @@ package com.influencer.koc.core.domain.model;
  * mẫu theo kyc_audit_log của kyc-service).
  */
 public enum KocAuditEventType {
+    SOCIAL_PLATFORM_UPDATED,
 
     /** Tạo hồ sơ KOC mới. */
     PROFILE_CREATED,
@@ -31,6 +32,9 @@ public enum KocAuditEventType {
 
     /** Lưu hồ sơ thuế (tạo mới hoặc cập nhật). */
     TAX_PROFILE_SAVED,
+
+    /** Chống gian lận — reputation_score thay đổi theo kết quả final-verify bài đăng. */
+    REPUTATION_UPDATED,
 
     /** Mọi lỗi nghiệp vụ đáng chú ý (token hết hạn, CCCD lệch, lỗi platform API...). */
     ERROR

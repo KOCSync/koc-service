@@ -9,17 +9,17 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Gọi Instagram Graph API — chỉ hoạt động với **Instagram Business/Creator
- * Account** được link vào Facebook Page; xác thực đi qua Facebook Login
- * (Meta App) với scope Instagram.
+ * Gá»i Instagram Graph API â€” chá»‰ hoáº¡t Ä‘á»™ng vá»›i **Instagram Business/Creator
+ * Account** Ä‘Æ°á»£c link vÃ o Facebook Page; xÃ¡c thá»±c Ä‘i qua Facebook Login
+ * (Meta App) vá»›i scope Instagram.
  *
  * <ul>
- *   <li>OAuth + token: giống Facebook (dialog/access_token, long-lived).</li>
- *   <li>Metrics: {@code /me/accounts} → chọn Page có Instagram Business Account —
- *       username + followers_count từ IG.</li>
- *   <li>Verify bài: {@code /{ig-user-id}/media} (caption + permalink) tìm id bài —
- *       Instagram chỉ cho tìm theo media id (không phân trang full history):
- *       tối đa MAX_PAGES × PAGE_SIZE media gần nhất.</li>
+ *   <li>OAuth + token: giá»‘ng Facebook (dialog/access_token, long-lived).</li>
+ *   <li>Metrics: {@code /me/accounts} â†’ chá»n Page cÃ³ Instagram Business Account â€”
+ *       username + followers_count tá»« IG.</li>
+ *   <li>Verify bÃ i: {@code /{ig-user-id}/media} (caption + permalink) tÃ¬m id bÃ i â€”
+ *       Instagram chá»‰ cho tÃ¬m theo media id (khÃ´ng phÃ¢n trang full history):
+ *       tá»‘i Ä‘a MAX_PAGES Ã— PAGE_SIZE media gáº§n nháº¥t.</li>
  * </ul>
  */
 @Component
@@ -36,7 +36,7 @@ public class InstagramGraphApiClient implements PlatformApiPort {
         this.restClient = RestClient.create();
     }
 
-    /** IG Business Account id + username (chọn page có IG linked) — stateless. */
+    /** IG Business Account id + username (chá»n page cÃ³ IG linked) â€” stateless. */
     private record IgAccount(String id, String username) {
     }
 
@@ -49,7 +49,7 @@ public class InstagramGraphApiClient implements PlatformApiPort {
                 .body(Map.class);
 
         if (response == null) {
-            throw new IllegalStateException("Instagram/Facebook không trả được /me/accounts");
+            throw new IllegalStateException("Instagram/Facebook khÃ´ng tráº£ Ä‘Æ°á»£c /me/accounts");
         }
         for (Map<String, Object> page : MetaGraphSupport.listOf(response.get("data"))) {
             Map<String, Object> igAccount = MetaGraphSupport.mapOf(page.get("instagram_business_account"));
@@ -58,7 +58,7 @@ public class InstagramGraphApiClient implements PlatformApiPort {
             }
         }
         throw new IllegalStateException(
-                "Không tìm thấy Instagram Business Account nào được link vào Facebook Page của bạn");
+                "KhÃ´ng tÃ¬m tháº¥y Instagram Business Account nÃ o Ä‘Æ°á»£c link vÃ o Facebook Page cá»§a báº¡n");
     }
 
     @Override
@@ -104,16 +104,16 @@ public class InstagramGraphApiClient implements PlatformApiPort {
 
         if (response == null || !(response.get("access_token") instanceof String accessToken)
                 || accessToken.isBlank()) {
-            throw new IllegalStateException("Không lấy được access_token từ Instagram/Facebook: " + response);
+            throw new IllegalStateException("KhÃ´ng láº¥y Ä‘Æ°á»£c access_token tá»« Instagram/Facebook: " + response);
         }
         Long expires = MetaGraphSupport.toLong(response.get("expires_in"));
         return new PlatformToken(accessToken, null, expires);
     }
 
     /**
-     * Lấy thông tin IG business account từ các Facebook Page của user.
-     * Không có Page nào link Instagram Business → IllegalStateException
-     * (KOC cần chuyển Creator + link Page trước khi OAuth).
+     * Láº¥y thÃ´ng tin IG business account tá»« cÃ¡c Facebook Page cá»§a user.
+     * KhÃ´ng cÃ³ Page nÃ o link Instagram Business â†’ IllegalStateException
+     * (KOC cáº§n chuyá»ƒn Creator + link Page trÆ°á»›c khi OAuth).
      */
     @Override
     public PlatformUserInfo fetchUserInfo(String accessToken) {
@@ -124,7 +124,7 @@ public class InstagramGraphApiClient implements PlatformApiPort {
                 .body(Map.class);
 
         if (response == null) {
-            throw new IllegalStateException("Instagram/Facebook không trả được /me/accounts");
+            throw new IllegalStateException("Instagram/Facebook khÃ´ng tráº£ Ä‘Æ°á»£c /me/accounts");
         }
         for (Map<String, Object> page : MetaGraphSupport.listOf(response.get("data"))) {
             Map<String, Object> igAccount = MetaGraphSupport.mapOf(page.get("instagram_business_account"));
@@ -133,16 +133,16 @@ public class InstagramGraphApiClient implements PlatformApiPort {
             }
             Integer followers = igAccount.get("followers_count") instanceof Number n
                     ? n.intValue() : null;
-            // likes_count không đi qua API này (null → engagementRate = 0).
+            // likes_count khÃ´ng Ä‘i qua API nÃ y (null â†’ engagementRate = 0).
             return new PlatformUserInfo(igAccount.get("username").toString(), followers, null);
         }
         throw new IllegalStateException(
-                "Không tìm thấy Instagram Business Account nào được link vào Facebook Page của bạn");
+                "KhÃ´ng tÃ¬m tháº¥y Instagram Business Account nÃ o Ä‘Æ°á»£c link vÃ o Facebook Page cá»§a báº¡n");
     }
 
     /**
-     * BIZ-5 (multi-platform) — tìm media theo id qua
-     * {@code /{ig-user-id}/media} (caption + permalink). IG media không title,
+     * BIZ-5 (multi-platform) â€” tÃ¬m media theo id qua
+     * {@code /{ig-user-id}/media} (caption + permalink). IG media khÃ´ng title,
      * description = caption.
      */
     @Override
@@ -158,25 +158,25 @@ public class InstagramGraphApiClient implements PlatformApiPort {
                     .body(Map.class);
 
             if (response == null) {
-                throw new IllegalStateException("Instagram /media trả về rỗng");
+                throw new IllegalStateException("Instagram /media tráº£ vá» rá»—ng");
             }
             for (Map<String, Object> media : MetaGraphSupport.listOf(response.get("data"))) {
                 if (videoId.equals(media.get("id"))) {
                     String caption = media.get("caption") == null ? null : media.get("caption").toString();
                     return new PlatformVideoInfo(videoId, true, null, caption,
-                            MetaGraphSupport.extractHashtags(caption));
+                            MetaGraphSupport.extractHashtags(caption), null, null, null, null);
                 }
             }
             String after = response.get("paging") instanceof Map<?, ?> paging
                     && paging.get("cursors") instanceof Map<?, ?> cursors
                     && cursors.get("after") != null ? cursors.get("after").toString() : null;
             if (after == null) {
-                return new PlatformVideoInfo(videoId, false, null, null, List.of());
+                return new PlatformVideoInfo(videoId, false, null, null, List.of(), null, null, null, null);
             }
             url = properties.baseUrl() + "/" + igId
                     + "/media?fields=id,caption,permalink&limit=" + PAGE_SIZE + "&after=" + after;
         }
-        return new PlatformVideoInfo(videoId, false, null, null, List.of());
+        return new PlatformVideoInfo(videoId, false, null, null, List.of(), null, null, null, null);
     }
 }
 

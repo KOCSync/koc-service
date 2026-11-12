@@ -3,6 +3,7 @@ package com.influencer.koc.core.application.service;
 import com.influencer.koc.core.application.port.in.ManageKocProfileUseCase;
 import com.influencer.koc.core.application.port.out.KocAuditLogPort;
 import com.influencer.koc.core.application.port.out.KocProfileRepositoryPort;
+import com.influencer.koc.core.application.port.out.RetentionEventOutboxPort;
 import com.influencer.koc.core.domain.exception.KocProfileAlreadyExistsException;
 import com.influencer.koc.core.domain.exception.KocProfileNotFoundException;
 import com.influencer.koc.core.domain.model.KocAuditEventType;
@@ -20,13 +21,22 @@ public class KocProfileManagementService implements ManageKocProfileUseCase {
     private final KocProfileRepositoryPort repository;
     private final KocAuditLogPort auditLog;
     private final Clock clock;
+    private final RetentionEventOutboxPort retentionOutbox;
 
     public KocProfileManagementService(KocProfileRepositoryPort repository,
                                        KocAuditLogPort auditLog,
                                        Clock clock) {
+        this(repository, auditLog, clock, RetentionEventOutboxPort.NO_OP);
+    }
+
+    public KocProfileManagementService(KocProfileRepositoryPort repository,
+                                       KocAuditLogPort auditLog,
+                                       Clock clock,
+                                       RetentionEventOutboxPort retentionOutbox) {
         this.repository = Objects.requireNonNull(repository, "repository");
         this.auditLog = Objects.requireNonNull(auditLog, "auditLog");
         this.clock = Objects.requireNonNull(clock, "clock");
+        this.retentionOutbox = Objects.requireNonNull(retentionOutbox, "retentionOutbox");
     }
 
     @Override
@@ -68,6 +78,29 @@ public class KocProfileManagementService implements ManageKocProfileUseCase {
         return saved;
     }
 
+    /**
+     * Chống gian lận — content-service báo kết quả final-verify sau chiến dịch
+     * (internal call) → cập nhật reputation_score KOC + ghi audit.
+     */
+    public KocProfile updateReputation(java.util.UUID kocId,
+                                       java.math.BigDecimal engagementRate,
+                                       boolean passed) {
+        KocProfile profile = repository.findById(kocId)
+                .orElseThrow(() -> new KocProfileNotFoundException("Không tìm thấy KOC " + kocId));
+        java.math.BigDecimal before = profile.getReputationScore();
+        profile.acceptReputationSignal(engagementRate, passed, clock.instant());
+        KocProfile saved = repository.save(profile);
+        auditLog.append(KocAuditLog.append(saved.getId(),
+                KocAuditLog.ENTITY_KOC_PROFILE, saved.getId(),
+                KocAuditEventType.REPUTATION_UPDATED,
+                before.toPlainString(), saved.getReputationScore().toPlainString(), null,
+                KocAuditLog.json("engagementRate", engagementRate == null
+                                ? null : engagementRate.toPlainString(),
+                        "passed", passed, "actor", "CONTENT_SERVICE"),
+                clock.instant()));
+        return saved;
+    }
+
     @Override
     public void delete(UUID id) {
         if (!repository.existsById(id)) {
@@ -79,5 +112,6 @@ public class KocProfileManagementService implements ManageKocProfileUseCase {
                 KocAuditEventType.PROFILE_DELETED, null, null, null,
                 KocAuditLog.json("reason", "DELETE_PROFILE"),
                 clock.instant()));
+        retentionOutbox.profileDeleted(id, clock.instant());
     }
 }

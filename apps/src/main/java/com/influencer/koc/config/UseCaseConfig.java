@@ -2,16 +2,16 @@ package com.influencer.koc.config;
 
 import com.influencer.koc.core.application.port.out.KocAuditLogPort;
 import com.influencer.koc.core.application.port.out.KocProfileRepositoryPort;
+import com.influencer.koc.core.application.port.out.RetentionEventOutboxPort;
 import com.influencer.koc.core.application.port.out.KycGatewayPort;
 import com.influencer.koc.core.application.port.out.OAuthStateStorePort;
 import com.influencer.koc.core.application.port.out.PendingFinalVerifyPort;
 import com.influencer.koc.core.application.port.out.SocialAccountRepositoryPort;
+import com.influencer.koc.core.application.port.out.SocialPlatformRepositoryPort;
+import com.influencer.koc.core.application.port.out.SocialPlatformRepositoryPort;
 import com.influencer.koc.core.application.port.out.TaxProfileRepositoryPort;
 import com.influencer.koc.core.application.port.out.PlatformApiPort;
 import com.influencer.koc.core.application.port.out.TokenCipherPort;
-import com.influencer.koc.core.application.service.InvitationManagementService;
-import com.influencer.koc.core.application.service.InvitationQueryService;
-import com.influencer.koc.core.application.service.InvitationResponseService;
 import com.influencer.koc.core.application.service.KocProfileManagementService;
 import com.influencer.koc.core.application.service.KocProfileQueryService;
 import com.influencer.koc.core.application.service.KycFacadeService;
@@ -20,6 +20,7 @@ import com.influencer.koc.core.application.service.SocialAccountManagementServic
 import com.influencer.koc.core.application.service.SocialAccountQueryService;
 import com.influencer.koc.core.application.service.SocialOAuthService;
 import com.influencer.koc.core.application.service.SocialVideoQueryService;
+import com.influencer.koc.core.application.service.SocialPlatformService;
 import com.influencer.koc.core.application.service.TaxProfileManagementService;
 import com.influencer.koc.core.domain.model.PlatformType;
 import com.influencer.koc.infra.social.FacebookOAuthProperties;
@@ -53,8 +54,9 @@ public class UseCaseConfig {
     @Bean
     KocProfileManagementService kocProfileManagementService(KocProfileRepositoryPort repository,
                                                             KocAuditLogPort auditLog,
-                                                            Clock clock) {
-        return new KocProfileManagementService(repository, auditLog, clock);
+                                                            Clock clock,
+                                                            RetentionEventOutboxPort retentionOutbox) {
+        return new KocProfileManagementService(repository, auditLog, clock, retentionOutbox);
     }
 
     @Bean
@@ -67,13 +69,20 @@ public class UseCaseConfig {
     SocialAccountManagementService socialAccountManagementService(SocialAccountRepositoryPort repository,
                                                                   PendingFinalVerifyPort pendingFinalVerify,
                                                                   KocAuditLogPort auditLog,
+                                                                  SocialPlatformRepositoryPort platforms,
                                                                   Clock clock) {
-        return new SocialAccountManagementService(repository, pendingFinalVerify, auditLog, clock);
+        return new SocialAccountManagementService(repository, pendingFinalVerify, auditLog, clock, platforms);
     }
 
     @Bean
     SocialAccountQueryService socialAccountQueryService(SocialAccountRepositoryPort repository) {
         return new SocialAccountQueryService(repository);
+    }
+
+    @Bean
+    SocialPlatformService socialPlatformService(SocialPlatformRepositoryPort platforms,
+                                                KocAuditLogPort auditLog, Clock clock) {
+        return new SocialPlatformService(platforms, auditLog, clock);
     }
 
     @Bean
@@ -91,27 +100,6 @@ public class UseCaseConfig {
         return new KycFacadeService(kocProfileRepository, kycGateway);
     }
 
-    /** MOCK invitation (invitation that thuoc campaign-service chua lam). */
-    @Bean
-    InvitationQueryService invitationQueryService(Clock clock,
-                                                  KocProfileRepositoryPort kocProfiles) {
-        return new InvitationQueryService(clock, kocProfiles);
-    }
-
-    @Bean
-    InvitationResponseService invitationResponseService(InvitationQueryService invitations,
-                                                        Clock clock) {
-        return new InvitationResponseService(invitations, clock);
-    }
-
-    /** FR-06 — Business gửi / huỷ invitation (MOCK store). */
-    @Bean
-    InvitationManagementService invitationManagementService(InvitationQueryService invitations,
-                                                            KocProfileRepositoryPort kocProfiles,
-                                                            Clock clock) {
-        return new InvitationManagementService(invitations, kocProfiles, clock);
-    }
-
     /**
      * OAuth TikTok/Facebook/Instagram — fix A1: follower/engagement chỉ ghi qua
      * OAuth; token mã hóa (A4). Registry dispatch theo platform của social account.
@@ -122,9 +110,10 @@ public class UseCaseConfig {
                                           List<PlatformApiPort> apiClients,
                                           TokenCipherPort tokenCipher,
                                           KocAuditLogPort auditLog,
+                                          SocialPlatformRepositoryPort platforms,
                                           Clock clock) {
         return new SocialOAuthService(accounts, stateStore, platformRegistry(apiClients),
-                tokenCipher, auditLog, clock);
+                tokenCipher, auditLog, clock, platforms);
     }
 
     /** Re-verify định kỳ chống follow ảo (fix A4) — mọi platform có OAuth adapter. */
@@ -133,9 +122,10 @@ public class UseCaseConfig {
                                     List<PlatformApiPort> apiClients,
                                     TokenCipherPort tokenCipher,
                                     KocAuditLogPort auditLog,
+                                    SocialPlatformRepositoryPort platforms,
                                     Clock clock) {
         return new ReverifyService(accounts, platformRegistry(apiClients), tokenCipher,
-                auditLog, clock);
+                auditLog, clock, platforms);
     }
 
     /** BIZ-5 — tra cứu bài MXH cho final-verify (content-service gọi qua internal API). */
@@ -143,8 +133,9 @@ public class UseCaseConfig {
     SocialVideoQueryService socialVideoQueryService(SocialAccountRepositoryPort accounts,
                                                     List<PlatformApiPort> apiClients,
                                                     TokenCipherPort tokenCipher,
+                                                    SocialPlatformRepositoryPort platforms,
                                                     Clock clock) {
-        return new SocialVideoQueryService(accounts, platformRegistry(apiClients), tokenCipher, clock);
+        return new SocialVideoQueryService(accounts, platformRegistry(apiClients), tokenCipher, clock, platforms);
     }
 
     /** Map&lt;PlatformType, adapter&gt; cho dispatch — platform trùng → fail-fast. */

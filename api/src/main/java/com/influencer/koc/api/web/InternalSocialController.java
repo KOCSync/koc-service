@@ -67,6 +67,10 @@ public class InternalSocialController {
         body.put("description", info.description());
         body.put("hashtags", info.hashtags());
         body.put("reason", info.reason());
+        body.put("viewCount", info.viewCount());
+        body.put("likeCount", info.likeCount());
+        body.put("commentCount", info.commentCount());
+        body.put("shareCount", info.shareCount());
         return body;
     }
 

@@ -19,3 +19,9 @@ databaseChangeLog:
       file: db/changelog/changes/009-drop-sample-deliveries.yaml
   - include:
       file: db/changelog/changes/010-create-koc-audit-log.yaml
+  - include:
+      file: db/changelog/changes/011-create-social-platforms.yaml
+  - include:
+      file: db/changelog/changes/012-retention-outbox.yaml
+  - include:
+      file: db/changelog/changes/013-disable-non-tiktok-platforms.yaml

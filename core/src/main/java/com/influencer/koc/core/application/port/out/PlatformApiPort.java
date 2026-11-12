@@ -44,7 +44,17 @@ public interface PlatformApiPort {
         }
     }
 
+    /**
+     * Chống gian lận — 4 hiệu suất stat từ platform API
+     * (view/like/comment/share) — nullable khi API trả thiếu/null.
+     */
     record PlatformVideoInfo(String videoId, boolean exists, String title,
-                             String description, java.util.List<String> hashtags) {
+                             String description, java.util.List<String> hashtags,
+                             Integer viewCount, Integer likeCount,
+                             Integer commentCount, Integer shareCount) {
+        public PlatformVideoInfo(String videoId, boolean exists, String title,
+                                 String description, java.util.List<String> hashtags) {
+            this(videoId, exists, title, description, hashtags, null, null, null, null);
+        }
     }
 }

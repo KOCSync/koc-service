@@ -4,11 +4,13 @@ import com.influencer.koc.core.application.port.in.GetSocialVideoQuery;
 import com.influencer.koc.core.application.port.in.KocSearchCriteria;
 import com.influencer.koc.core.application.port.out.PlatformApiPort;
 import com.influencer.koc.core.application.port.out.SocialAccountRepositoryPort;
+import com.influencer.koc.core.application.port.out.SocialPlatformRepositoryPort;
 import com.influencer.koc.core.application.port.out.TokenCipherPort;
 import com.influencer.koc.core.domain.exception.BadRequestException;
 import com.influencer.koc.core.domain.exception.SocialVerificationException;
 import com.influencer.koc.core.domain.model.PlatformType;
 import com.influencer.koc.core.domain.model.SocialAccount;
+import com.influencer.koc.core.domain.model.SocialPlatform;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -159,6 +161,29 @@ class SocialVideoQueryServiceTest {
         assertThat(result.description()).contains("Review");
         assertThat(tikTokApi.lastFetchedAccessToken).isNull();
         assertThat(facebookApi.lastFetchedAccessToken).isEqualTo("fb-access");
+    }
+
+    @Test
+    void verificationKhongHoTro_khongGoiAdapter() {
+        givenAccount(PlatformType.FACEBOOK, "enc:fb-access", null, NOW.plus(Duration.ofHours(2)));
+        SocialPlatform facebook = SocialPlatform.restore(PlatformType.FACEBOOK, "Facebook", true,
+                false, NOW, NOW);
+        SocialPlatformRepositoryPort catalog = new SocialPlatformRepositoryPort() {
+            @Override public List<SocialPlatform> findAll() { return List.of(facebook); }
+            @Override public Optional<SocialPlatform> findByCode(PlatformType code) {
+                return code == PlatformType.FACEBOOK ? Optional.of(facebook) : Optional.empty();
+            }
+            @Override public SocialPlatform save(SocialPlatform platform) { return platform; }
+        };
+        SocialVideoQueryService subject = new SocialVideoQueryService(accounts,
+                Map.of(PlatformType.FACEBOOK, facebookApi), cipher,
+                Clock.fixed(NOW, ZoneOffset.UTC), catalog);
+
+        GetSocialVideoQuery.VideoInfo result = subject.getVideo(KOC_ID, PlatformType.FACEBOOK, "123");
+
+        assertThat(result.available()).isFalse();
+        assertThat(result.reason()).isEqualTo("VERIFICATION_NOT_SUPPORTED");
+        assertThat(facebookApi.lastFetchedAccessToken).isNull();
     }
 
     @Test
