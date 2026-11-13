@@ -1,0 +1,28 @@
+databaseChangeLog:
+  - changeSet:
+      id: 016-drop-plaintext-id-number
+      author: koc-service
+      # Chỉ drop khi TaxPiiBackfillRunner đã mã hóa hết — còn hàng chưa backfill thì
+      # bỏ qua, lần khởi động sau (runner đã chạy) mới drop.
+      preConditions:
+        - onFail: CONTINUE
+        - columnExists:
+            tableName: tax_profiles
+            columnName: id_number
+        - sqlCheck:
+            expectedResult: 0
+            sql: |
+              SELECT COUNT(*) FROM tax_profiles
+               WHERE id_number IS NOT NULL AND id_number_encrypted IS NULL
+      changes:
+        # A7 — số CCCD chỉ lưu ciphertext ở id_number_encrypted.
+        - dropColumn:
+            tableName: tax_profiles
+            columnName: id_number
+      rollback:
+        - addColumn:
+            tableName: tax_profiles
+            columns:
+              - column:
+                  name: id_number
+                  type: varchar(255)

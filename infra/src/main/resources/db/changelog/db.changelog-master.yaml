@@ -25,3 +25,9 @@ databaseChangeLog:
       file: db/changelog/changes/012-retention-outbox.yaml
   - include:
       file: db/changelog/changes/013-disable-non-tiktok-platforms.yaml
+  - include:
+      file: db/changelog/changes/014-social-accounts-platform-fk.yaml
+  - include:
+      file: db/changelog/changes/015-unique-social-account-handle.yaml
+  - include:
+      file: db/changelog/changes/016-drop-plaintext-id-number.yaml

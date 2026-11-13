@@ -1,0 +1,22 @@
+databaseChangeLog:
+  - changeSet:
+      id: 015-unique-social-account-handle
+      author: koc-service
+      # Bỏ qua (thử lại lần deploy sau) nếu DB đang có handle trùng — cần dọn tay trước.
+      preConditions:
+        - onFail: CONTINUE
+        - sqlCheck:
+            expectedResult: 0
+            sql: |
+              SELECT COUNT(*) FROM (
+                SELECT 1 FROM social_accounts
+                 GROUP BY platform, lower(handle)
+                HAVING COUNT(*) > 1
+              ) dup
+      changes:
+        # 1 tài khoản MXH chỉ được liên kết vào 1 hồ sơ KOC.
+        - sql: |
+            CREATE UNIQUE INDEX IF NOT EXISTS uk_social_accounts_platform_handle
+              ON social_accounts (platform, lower(handle));
+      rollback:
+        - sql: DROP INDEX IF EXISTS uk_social_accounts_platform_handle;
