@@ -18,8 +18,9 @@ import java.time.Instant;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Outbox publisher — Kafka-only (doi tu dual-publish Rabbit+Kafka).
- * Key Kafka = routing key cu ("koc.profile.deleted"), topic "retention.events".
+ * Outbox publisher — Kafka-only, topic "retention.events" (3 partitions,
+ * acks=all, idempotent producer).
+ * Key Kafka = routing key cu ("koc.profile.deleted").
  * Cam ket: Kafka send() phai thanh cong (get cho ket qua) truoc khi danh dau published;
  * loi giua lo thi dung lo de giu thu tu theo aggregate. Consumer dedupe theo eventId
  * nen Kafka re-send sau failure khong gay xu ly hai lan.

@@ -35,7 +35,8 @@ spring:
       max-file-size: 12MB
       max-request-size: 25MB
 
-  # Giữ cấu hình như koc-service cũ (starter amqp/redis vẫn khai báo ở apps).
+  # Redis config — starter data-redis van khai bao o apps (code hien khong
+  # dung; health indicator tat ben duoi de khong 503 khi khong co Docker).
   data:
     redis:
       host: ${SPRING_DATA_REDIS_HOST:localhost}
@@ -110,7 +111,7 @@ management:
     health:
       probes:
         enabled: true
-  # Starter amqp/redis chi khai bao (code khong dung) — health indicator
+  # Starter data-redis chi khai bao (code khong dung) — health indicator
   # goi ket noi ngay khi GET /actuator/health -> 503 khi khong co Docker.
   health:
     redis:
