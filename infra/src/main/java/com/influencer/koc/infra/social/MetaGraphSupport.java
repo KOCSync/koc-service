@@ -55,6 +55,17 @@ final class MetaGraphSupport {
         }
     }
 
+    static Integer toInt(Object value) {
+        if (value == null) return null;
+        if (value instanceof Integer i) return i;
+        if (value instanceof Number n) return n.intValue();
+        try {
+            return Integer.parseInt(value.toString());
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
     @SuppressWarnings("unchecked")
     static Map<String, Object> mapOf(Object value) {
         return value instanceof Map<?, ?> m ? (Map<String, Object>) m : null;

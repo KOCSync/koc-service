@@ -9,15 +9,15 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Gá»i Facebook Graph API (Meta) â€” User Token scope {@code user_posts}:
- * KOC KHÃ”NG cáº§n Facebook Page/Business, chá»‰ login Facebook Ä‘á»ƒ cáº¥p quyá»n Ä‘á»c bÃ i.
+ * Goi Facebook Graph API (Meta) — OAuth user token + Page token de lay
+ * followers_count (yeu cau Facebook Page).
  *
  * <ul>
- *   <li>OAuth: dialog + access_token (chá»‰ codeâ†’token, khÃ´ng PKCE).</li>
- *   <li>Token háº¿t háº¡n: fb_exchange_token (long-lived ~60 ngÃ y).</li>
- *   <li>Metrics: Graph API khÃ´ng tráº£ follower cá»§a user cÃ¡ nhÃ¢n â†’ followerCount
- *       null, engagement Ä‘á»ƒ KOC thay báº±ng OAuth Facebook Page (tÆ°Æ¡ng lai).</li>
- *   <li>Verify bÃ i: {@code /me/posts} (user_posts) tÃ¬m id bÃ i + message.</li>
+ *   <li>OAuth: dialog + access_token (chi code->token, khong PKCE).</li>
+ *   <li>Token ngan han: fb_exchange_token (long-lived ~60 ngay).</li>
+ *   <li>//me/accounts bang long-lived token → Page token (cung long-lived).</li>
+ *   <li>Metrics: followers_count tu /{pageId}?fields=followers_count.</li>
+ *   <li>Verify bai: {@code /me/posts} (user_posts) tim id bai + message.</li>
  * </ul>
  */
 @Component
@@ -44,7 +44,7 @@ public class FacebookGraphApiClient implements PlatformApiPort {
         return properties.authUrl()
                 + "?client_id=" + properties.clientId()
                 + "&redirect_uri=" + MetaGraphSupport.encode(properties.redirectUri())
-                + "&scope=public_profile,email,user_posts"
+                + "&scope=public_profile,email,pages_show_list,pages_read_engagement"
                 + "&response_type=code"
                 + "&state=" + state;
     }
@@ -60,14 +60,18 @@ public class FacebookGraphApiClient implements PlatformApiPort {
     }
 
     @Override
-    public PlatformToken refreshAccessToken(String refreshToken) {
-        // fb_exchange_token: Ä‘á»•i token cÅ© (60 ngÃ y) láº¥y long-lived token má»›i.
+    public PlatformToken exchangeForLongLivedToken(String accessToken) {
         return exchangeToken(properties.baseUrl()
                 + "/oauth/access_token"
                 + "?grant_type=fb_exchange_token"
                 + "&client_id=" + properties.clientId()
                 + "&client_secret=" + properties.clientSecret()
-                + "&fb_exchange_token=" + refreshToken);
+                + "&fb_exchange_token=" + accessToken);
+    }
+
+    @Override
+    public PlatformToken refreshAccessToken(String refreshToken) {
+        return exchangeForLongLivedToken(refreshToken);
     }
 
     private PlatformToken exchangeToken(String url) {
@@ -78,7 +82,7 @@ public class FacebookGraphApiClient implements PlatformApiPort {
 
         if (response == null || !(response.get("access_token") instanceof String accessToken)
                 || accessToken.isBlank()) {
-            throw new IllegalStateException("KhÃ´ng láº¥y Ä‘Æ°á»£c access_token tá»« Facebook: " + response);
+            throw new IllegalStateException("Khong lay duoc access_token tu Facebook: " + response);
         }
         Long expires = MetaGraphSupport.toLong(response.get("expires_in"));
         return new PlatformToken(accessToken, null, expires);
@@ -87,7 +91,7 @@ public class FacebookGraphApiClient implements PlatformApiPort {
     @Override
     @SuppressWarnings("unchecked")
     public PlatformUserInfo fetchUserInfo(String accessToken) {
-        // user_posts: chá»‰ public_profile (id, name) â€” khÃ´ng cÃ³ follower_count user cÃ¡ nhÃ¢n.
+        // Lay user info (id, name)
         Map<String, Object> user = restClient.get()
                 .uri(properties.baseUrl() + "/me?fields=id,name")
                 .header("Authorization", "Bearer " + accessToken)
@@ -95,16 +99,41 @@ public class FacebookGraphApiClient implements PlatformApiPort {
                 .body(Map.class);
 
         if (user == null || user.get("name") == null) {
-            throw new IllegalStateException("Facebook khÃ´ng tráº£ Ä‘Æ°á»£c user info: " + user);
+            throw new IllegalStateException("Facebook khong tra duoc user info: " + user);
         }
-        return new PlatformUserInfo(String.valueOf(user.get("name")), null, null);
+        String name = String.valueOf(user.get("name"));
+
+        // Lay Page cua user de lay follower count
+        Map<String, Object> accounts = restClient.get()
+                .uri(properties.baseUrl() + "/me/accounts?fields=id,name,access_token")
+                .header("Authorization", "Bearer " + accessToken)
+                .retrieve()
+                .body(Map.class);
+
+        List<Map<String, Object>> pages = MetaGraphSupport.listOf(accounts.get("data"));
+        if (pages.isEmpty()) {
+            throw new IllegalStateException(
+                    "Tai khoan Facebook khong co Page — can co Facebook Page de lay so lieu. "
+                  + "Tao Page tai facebook.com/pages/create");
+        }
+        Map<String, Object> firstPage = pages.get(0);
+        String pageToken = String.valueOf(firstPage.get("access_token"));
+        String pageId = String.valueOf(firstPage.get("id"));
+
+        Map<String, Object> pageInfo = restClient.get()
+                .uri(properties.baseUrl() + "/" + pageId + "?fields=followers_count,name")
+                .header("Authorization", "Bearer " + pageToken)
+                .retrieve()
+                .body(Map.class);
+
+        Integer followers = pageInfo != null
+                ? MetaGraphSupport.toInt(pageInfo.get("followers_count")) : null;
+
+        String pageName = firstPage.get("name") != null
+                ? String.valueOf(firstPage.get("name")) : name;
+        return new PlatformUserInfo(pageName, followers, null);
     }
 
-    /**
-     * BIZ-5 (multi-platform) â€” tÃ¬m bÃ i theo id qua {@code /me/posts} (phÃ¢n trang
-     * tá»‘i Ä‘a MAX_PAGES). Facebook post khÃ´ng title; description = message,
-     * hashtags bÃ³c tá»« message.
-     */
     @Override
     public PlatformVideoInfo fetchVideoInfo(String accessToken, String videoId) {
         String url = properties.baseUrl() + "/me/posts?fields=id,message&limit=" + PAGE_SIZE;
@@ -116,7 +145,7 @@ public class FacebookGraphApiClient implements PlatformApiPort {
                     .body(Map.class);
 
             if (response == null) {
-                throw new IllegalStateException("Facebook /me/posts tráº£ vá» rá»—ng");
+                throw new IllegalStateException("Facebook /me/posts tra ve rong");
             }
             for (Map<String, Object> post : MetaGraphSupport.listOf(response.get("data"))) {
                 if (videoId.equals(post.get("id"))) {

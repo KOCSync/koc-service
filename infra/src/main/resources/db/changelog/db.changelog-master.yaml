@@ -25,3 +25,7 @@ databaseChangeLog:
       file: db/changelog/changes/012-retention-outbox.yaml
   - include:
       file: db/changelog/changes/013-disable-non-tiktok-platforms.yaml
+  - include:
+      file: db/changelog/changes/014-enable-facebook-platform.yaml
+  - include:
+      file: db/changelog/changes/015-create-oauth-state-table.yaml

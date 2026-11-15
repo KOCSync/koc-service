@@ -1,54 +1,66 @@
 package com.influencer.koc.infra.social;
 
 import com.influencer.koc.core.application.port.out.OAuthStateStorePort;
+import com.influencer.koc.infra.persistence.entity.OAuthStateEntity;
+import com.influencer.koc.infra.persistence.repository.OAuthStateJpaRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Duration;
+import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * OAuth state store — in-memory ConcurrentHashMap.
- * State là one-time use: consume() xóa ngay sau khi validate (chặn replay).
- * TTL 24 giờ — đủ rộng cho demo; one-time use đã là protection chính.
- * Lưu kèm PKCE code_verifier cho tới khi callback.
+ * OAuth state store — DB-backed (bang oauth_states).
+ * save() tao row moi; consume() lay row + lock (SELECT FOR UPDATE) roi DELETE
+ * trong cung transaction. State duoc dung mot lan, chan replay.
+ * Expired rows duoc dong bo dong dinh ky (schedule cron).
  */
 @Component
 public class OAuthStateService implements OAuthStateStorePort {
 
     private static final Logger log = LoggerFactory.getLogger(OAuthStateService.class);
+    private static final int TTL_MINUTES = 10;
 
-    private static final Duration TTL = Duration.ofHours(24);
+    private final OAuthStateJpaRepository repository;
+    private final Clock clock;
 
-    private final ConcurrentHashMap<String, StateEntry> store = new ConcurrentHashMap<>();
-
-    @Override
-    public void save(String state, UUID kocId, UUID socialAccountId, String codeVerifier) {
-        store.put(state, new StateEntry(kocId, socialAccountId, codeVerifier, Instant.now()));
+    public OAuthStateService(OAuthStateJpaRepository repository, Clock clock) {
+        this.repository = repository;
+        this.clock = clock;
     }
 
     @Override
+    public void save(String state, UUID kocId, UUID socialAccountId, String codeVerifier) {
+        Instant now = clock.instant();
+        repository.save(new OAuthStateEntity(state, kocId, socialAccountId, codeVerifier,
+                LocalDateTime.ofInstant(now.plusSeconds(TTL_MINUTES * 60L), ZoneOffset.UTC)));
+    }
+
+    @Override
+    @Transactional
     public OAuthState consume(String state) {
         if (state == null) {
             log.warn("OAuth state consume: state=null");
             return null;
         }
-        StateEntry entry = store.remove(state);
-        if (entry == null) {
-            log.warn("OAuth state consume: state không tồn tại ({}...), store đang có {} entries",
-                    state.substring(0, Math.min(8, state.length())), store.size());
+        // SELECT FOR UPDATE — lock row, request thu 2 cho toi khi request 1 commit
+        OAuthStateEntity entity = repository.findByStateForUpdate(state).orElse(null);
+        if (entity == null) {
+            log.warn("OAuth state consume: state khong ton tai ({})", state.substring(0, Math.min(8, state.length())));
             return null;
         }
-        if (Instant.now().isAfter(entry.createdAt().plus(TTL))) {
-            log.warn("OAuth state consume: state đã hết hạn ({})", state.substring(0, Math.min(8, state.length())));
+        if (Instant.now().isAfter(entity.getExpiresAt().toInstant(ZoneOffset.UTC))) {
+            repository.deleteByState(state);
+            log.warn("OAuth state consume: state da het han ({})", state.substring(0, Math.min(8, state.length())));
             return null;
         }
-        return new OAuthState(entry.kocId(), entry.socialAccountId(), entry.codeVerifier());
-    }
-
-    private record StateEntry(UUID kocId, UUID socialAccountId, String codeVerifier, Instant createdAt) {
+        repository.deleteByState(state);
+        log.info("OAuth state consumed: {}", state.substring(0, Math.min(8, state.length())));
+        return new OAuthState(entity.getKocId(), entity.getSocialAccountId(), entity.getCodeVerifier());
     }
 }

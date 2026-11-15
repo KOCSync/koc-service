@@ -116,6 +116,11 @@ public class SocialOAuthService implements SocialOAuthUseCase {
         PlatformApiPort.PlatformUserInfo userInfo;
         try {
             token = api.exchangeCode(code, oauthState.codeVerifier());
+            // Facebook: doi short-lived sang long-lived (~60 ngay) truoc khi fetch
+            // Page token can user token dai han de khong het han (A4 re-verify).
+            if (account.getPlatform() == PlatformType.FACEBOOK) {
+                token = api.exchangeForLongLivedToken(token.accessToken());
+            }
             userInfo = api.fetchUserInfo(token.accessToken());
         } catch (RuntimeException e) {
             // Lỗi gọi platform API — ghi audit rồi ném lại để API layer dịch response.

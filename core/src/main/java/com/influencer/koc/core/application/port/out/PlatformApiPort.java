@@ -23,6 +23,16 @@ public interface PlatformApiPort {
 
     PlatformToken refreshAccessToken(String refreshToken);
 
+    /**
+     * Doi token ngan han sang token dai han (long-lived).
+     * TikTok: khong can (exchangeCode da tra refresh_token, token da duoc refresh);
+     * throw UnsupportedOperationException mac dinh.
+     * Facebook: fb_exchange_token (short-lived -> ~60 ngay).
+     */
+    default PlatformToken exchangeForLongLivedToken(String accessToken) {
+        throw new UnsupportedOperationException("Platform khong ho tro exchangeForLongLivedToken");
+    }
+
     PlatformUserInfo fetchUserInfo(String accessToken);
 
     PlatformVideoInfo fetchVideoInfo(String accessToken, String videoId);

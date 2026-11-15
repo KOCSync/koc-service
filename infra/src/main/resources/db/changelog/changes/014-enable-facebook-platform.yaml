@@ -1,0 +1,7 @@
+databaseChangeLog:
+  - changeSet:
+      id: 014-enable-facebook-platform
+      author: koc-service
+      changes:
+        - sql:
+            sql: "UPDATE social_platforms SET enabled = true, updated_at = CURRENT_TIMESTAMP WHERE code = 'FACEBOOK'"
