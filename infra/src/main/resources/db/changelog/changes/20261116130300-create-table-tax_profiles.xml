@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="20261116130300-create-table-tax_profiles" author="PhamPhucThien">
+        <preConditions onFail="MARK_RAN">
+            <not><tableExists tableName="tax_profiles"/></not>
+        </preConditions>
+        <comment>Thông tin thuế KOC (FR-34). Số CCCD chỉ lưu bản mã hoá AES.</comment>
+
+        <sql>
+            CREATE TABLE tax_profiles (
+                id                  uuid,
+                koc_id              uuid,
+                tax_code            varchar(255),
+                id_number_encrypted text,
+                tax_resident        boolean,
+                created_at          timestamptz,
+                created_by          uuid,
+                updated_at          timestamptz,
+                updated_by          uuid
+            );
+            CREATE INDEX idx_tax_profiles_id ON tax_profiles (id);
+            CREATE INDEX idx_tax_profiles_koc_id ON tax_profiles (koc_id);
+        </sql>
+
+        <rollback>
+            <sql>DROP TABLE tax_profiles;</sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

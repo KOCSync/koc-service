@@ -2,6 +2,7 @@ package com.influencer.koc.api.web;
 
 import com.influencer.koc.core.application.service.KocProfileManagementService;
 import com.influencer.koc.core.application.port.out.KocProfileRepositoryPort;
+import com.influencer.koc.core.application.port.out.SocialAccountRepositoryPort;
 import com.influencer.koc.core.domain.exception.KocProfileNotFoundException;
 import com.influencer.koc.core.domain.exception.OperationNotPermittedException;
 import org.springframework.beans.factory.annotation.Value;
@@ -33,9 +34,11 @@ public class InternalProfileController {
     private final KocProfileRepositoryPort profiles;
     private final byte[] internalSecret;
     private final KocProfileManagementService profileManagement;
+    private final SocialAccountRepositoryPort socialAccounts;
 
     public InternalProfileController(KocProfileRepositoryPort profiles,
                                      KocProfileManagementService profileManagement,
+                                     SocialAccountRepositoryPort socialAccounts,
                                      @Value("${app.internal.secret}") String internalSecret) {
         if (internalSecret == null || internalSecret.isEmpty()) {
             // Fail-fast: thiếu secret thì internal endpoint mở toang — không cho khởi động.
@@ -44,7 +47,27 @@ public class InternalProfileController {
         }
         this.profiles = profiles;
         this.profileManagement = profileManagement;
+        this.socialAccounts = socialAccounts;
         this.internalSecret = internalSecret.getBytes(StandardCharsets.UTF_8);
+    }
+
+    /**
+     * BR-0.1 — KOC đủ điều kiện nhận lời mời: hồ sơ đầy đủ + ít nhất 1 tài khoản MXH đã xác minh.
+     * campaign-service gọi trước khi gửi lời mời. Không gọi kyc-service (nhẹ, không phụ thuộc).
+     */
+    @GetMapping("/koc-profiles/{id}/eligibility")
+    public Map<String, Object> eligibility(@PathVariable UUID id,
+                                           @RequestHeader(name = "X-Internal-Secret", required = false)
+                                           String secret) {
+        assertSecret(secret);
+        var profile = profiles.findById(id)
+                .orElseThrow(() -> new KocProfileNotFoundException(id.toString()));
+        var accounts = socialAccounts.findByKocId(id);
+        return Map.of(
+                "kocId", id,
+                "profileCompleted", profile.isProfileCompleted(),
+                "verifiedSocialAccounts", accounts.stream().filter(a -> a.getVerifiedAt() != null).count(),
+                "eligibleForInvitation", profile.isEligibleForInvitation(accounts));
     }
 
     @GetMapping("/koc-profiles/by-user-id/{userId}")

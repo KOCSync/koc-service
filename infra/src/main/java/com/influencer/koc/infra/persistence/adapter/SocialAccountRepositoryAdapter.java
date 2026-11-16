@@ -2,10 +2,12 @@ package com.influencer.koc.infra.persistence.adapter;
 
 import com.influencer.koc.core.application.port.in.KocSearchCriteria;
 import com.influencer.koc.core.application.port.out.SocialAccountRepositoryPort;
+import com.influencer.koc.core.domain.exception.SocialAccountAlreadyLinkedException;
 import com.influencer.koc.core.domain.model.SocialAccount;
 import com.influencer.koc.infra.persistence.entity.SocialAccountEntity;
 import com.influencer.koc.infra.persistence.repository.SocialAccountJpaRepository;
 import com.influencer.koc.infra.persistence.spec.SocialAccountSpec;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,7 +38,12 @@ public class SocialAccountRepositoryAdapter implements SocialAccountRepositoryPo
                     return existing;
                 })
                 .orElseGet(() -> SocialAccountEntity.from(account));
-        return jpaRepository.save(entity).toDomain();
+        try {
+            // saveAndFlush để unique violation (platform, handle) nảy ngay trong try-catch.
+            return jpaRepository.saveAndFlush(entity).toDomain();
+        } catch (DataIntegrityViolationException ex) {
+            throw new SocialAccountAlreadyLinkedException();
+        }
     }
 
     @Override

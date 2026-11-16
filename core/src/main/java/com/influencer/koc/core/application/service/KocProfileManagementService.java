@@ -1,9 +1,11 @@
 package com.influencer.koc.core.application.service;
 
 import com.influencer.koc.core.application.port.in.ManageKocProfileUseCase;
+import com.influencer.koc.core.application.port.out.IdentityLinkPort;
 import com.influencer.koc.core.application.port.out.KocAuditLogPort;
 import com.influencer.koc.core.application.port.out.KocProfileRepositoryPort;
 import com.influencer.koc.core.application.port.out.RetentionEventOutboxPort;
+import com.influencer.koc.core.domain.exception.IdentityLinkException;
 import com.influencer.koc.core.domain.exception.KocProfileAlreadyExistsException;
 import com.influencer.koc.core.domain.exception.KocProfileNotFoundException;
 import com.influencer.koc.core.domain.model.KocAuditEventType;
@@ -22,21 +24,31 @@ public class KocProfileManagementService implements ManageKocProfileUseCase {
     private final KocAuditLogPort auditLog;
     private final Clock clock;
     private final RetentionEventOutboxPort retentionOutbox;
+    private final IdentityLinkPort identityLink;
 
     public KocProfileManagementService(KocProfileRepositoryPort repository,
                                        KocAuditLogPort auditLog,
                                        Clock clock) {
-        this(repository, auditLog, clock, RetentionEventOutboxPort.NO_OP);
+        this(repository, auditLog, clock, RetentionEventOutboxPort.NO_OP, IdentityLinkPort.NO_OP);
     }
 
     public KocProfileManagementService(KocProfileRepositoryPort repository,
                                        KocAuditLogPort auditLog,
                                        Clock clock,
                                        RetentionEventOutboxPort retentionOutbox) {
+        this(repository, auditLog, clock, retentionOutbox, IdentityLinkPort.NO_OP);
+    }
+
+    public KocProfileManagementService(KocProfileRepositoryPort repository,
+                                       KocAuditLogPort auditLog,
+                                       Clock clock,
+                                       RetentionEventOutboxPort retentionOutbox,
+                                       IdentityLinkPort identityLink) {
         this.repository = Objects.requireNonNull(repository, "repository");
         this.auditLog = Objects.requireNonNull(auditLog, "auditLog");
         this.clock = Objects.requireNonNull(clock, "clock");
         this.retentionOutbox = Objects.requireNonNull(retentionOutbox, "retentionOutbox");
+        this.identityLink = Objects.requireNonNull(identityLink, "identityLink");
     }
 
     @Override
@@ -51,6 +63,14 @@ public class KocProfileManagementService implements ManageKocProfileUseCase {
                 command.avatarUrl(), clock.instant());
         // Race (2 request create đồng thời): adapter dịch DataIntegrityViolation -> KOC_003.
         KocProfile saved = repository.save(profile);
+        // FC6: gắn koc_profile_id vào user ở identity (claim JWT). Fail-closed: không gắn được thì huỷ hồ sơ
+        // vừa tạo để KOC tạo lại — tránh hồ sơ "mồ côi" mà token không bao giờ có koc_profile_id.
+        try {
+            identityLink.linkKocProfile(userId, saved.getId());
+        } catch (IdentityLinkException e) {
+            repository.deleteById(saved.getId());
+            throw e;
+        }
         auditLog.append(KocAuditLog.append(saved.getId(),
                 KocAuditLog.ENTITY_KOC_PROFILE, saved.getId(),
                 KocAuditEventType.PROFILE_CREATED, null, null, userId,

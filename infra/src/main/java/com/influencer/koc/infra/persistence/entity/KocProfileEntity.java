@@ -1,5 +1,9 @@
 package com.influencer.koc.infra.persistence.entity;
 
+import org.springframework.data.annotation.LastModifiedBy;
+import org.springframework.data.annotation.CreatedBy;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+import jakarta.persistence.EntityListeners;
 import com.influencer.koc.core.domain.model.KocProfile;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -20,7 +24,17 @@ import java.util.UUID;
 @Entity
 @Table(name = "koc_profiles",
         uniqueConstraints = @UniqueConstraint(name = "uk_koc_profiles_user_id", columnNames = "user_id"))
+@EntityListeners(AuditingEntityListener.class)
 public class KocProfileEntity {
+
+    // ----- 4 cột audit (Spring Data JPA auditing, JpaAuditingConfig) -----
+    @CreatedBy
+    @Column(name = "created_by", updatable = false)
+    private UUID createdBy;
+    @LastModifiedBy
+    @Column(name = "updated_by")
+    private UUID updatedBy;
+
 
     @Id
     @Column(name = "id", nullable = false)

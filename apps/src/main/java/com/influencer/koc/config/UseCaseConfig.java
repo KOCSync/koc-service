@@ -1,5 +1,6 @@
 package com.influencer.koc.config;
 
+import com.influencer.koc.core.application.port.out.IdentityLinkPort;
 import com.influencer.koc.core.application.port.out.KocAuditLogPort;
 import com.influencer.koc.core.application.port.out.KocProfileRepositoryPort;
 import com.influencer.koc.core.application.port.out.RetentionEventOutboxPort;
@@ -55,8 +56,9 @@ public class UseCaseConfig {
     KocProfileManagementService kocProfileManagementService(KocProfileRepositoryPort repository,
                                                             KocAuditLogPort auditLog,
                                                             Clock clock,
-                                                            RetentionEventOutboxPort retentionOutbox) {
-        return new KocProfileManagementService(repository, auditLog, clock, retentionOutbox);
+                                                            RetentionEventOutboxPort retentionOutbox,
+                                                            IdentityLinkPort identityLink) {
+        return new KocProfileManagementService(repository, auditLog, clock, retentionOutbox, identityLink);
     }
 
     @Bean

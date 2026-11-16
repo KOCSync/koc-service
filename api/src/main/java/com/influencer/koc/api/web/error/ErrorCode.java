@@ -18,7 +18,9 @@ public enum ErrorCode {
     REQ_001("REQ_001", HttpStatus.BAD_REQUEST, "Bad Request"),
     REQ_002("REQ_002", HttpStatus.BAD_REQUEST, "Bad Request"),
     REQ_003("REQ_003", HttpStatus.BAD_REQUEST, "Bad Request"),
-    SYS_001("SYS_001", HttpStatus.INTERNAL_SERVER_ERROR, "Internal Server Error");
+    SYS_001("SYS_001", HttpStatus.INTERNAL_SERVER_ERROR, "Internal Server Error"),
+    /** Service phụ thuộc (identity, ...) lỗi / không gọi được. */
+    SYS_002("SYS_002", HttpStatus.BAD_GATEWAY, "Bad Gateway");
 
     private final String code;
     private final HttpStatus status;

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="20261116130000-create-table-koc_profiles" author="PhamPhucThien">
+        <preConditions onFail="MARK_RAN">
+            <not><tableExists tableName="koc_profiles"/></not>
+        </preConditions>
+        <comment>Hồ sơ KOC (FR-00, FC6). user_id = identity.users.id (không FK).</comment>
+
+        <sql>
+            CREATE TABLE koc_profiles (
+                id               uuid,
+                user_id          uuid,
+                full_name        varchar(255),
+                bio              text,
+                category         varchar(255),
+                location         varchar(255),
+                base_rate        numeric(38,2),
+                demographics     text,
+                reputation_score numeric(38,2),
+                avatar_url       varchar(500),
+                created_at       timestamptz,
+                created_by       uuid,
+                updated_at       timestamptz,
+                updated_by       uuid
+            );
+            CREATE INDEX idx_koc_profiles_id ON koc_profiles (id);
+            CREATE INDEX idx_koc_profiles_user_id ON koc_profiles (user_id);
+        </sql>
+
+        <rollback>
+            <sql>DROP TABLE koc_profiles;</sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

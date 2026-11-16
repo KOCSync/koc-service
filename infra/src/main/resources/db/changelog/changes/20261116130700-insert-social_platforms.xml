@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="20261116130700-insert-social_platforms" author="PhamPhucThien">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">SELECT count(*) FROM social_platforms</sqlCheck>
+        </preConditions>
+        <comment>Nền tảng ban đầu (trạng thái cuối của changelog cũ 011/013/014). Chỉ code có trong enum PlatformType.</comment>
+
+        <sql>
+            INSERT INTO social_platforms (code, display_name, enabled, verification_supported, created_at, updated_at)
+            VALUES ('TIKTOK', 'TikTok', true, true, now(), now()),
+                   ('FACEBOOK', 'Facebook', true, false, now(), now()),
+                   ('INSTAGRAM', 'Instagram', false, false, now(), now());
+        </sql>
+
+        <rollback>
+            <sql>DELETE FROM social_platforms WHERE code IN ('TIKTOK', 'FACEBOOK', 'INSTAGRAM');</sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>
