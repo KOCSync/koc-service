@@ -1,5 +1,12 @@
 package com.influencer.koc.infra.persistence.entity;
 
+import java.time.LocalDateTime;
+import org.springframework.data.annotation.LastModifiedBy;
+import org.springframework.data.annotation.LastModifiedDate;
+import org.springframework.data.annotation.CreatedBy;
+import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+import jakarta.persistence.EntityListeners;
 import com.influencer.koc.core.domain.model.TaxProfile;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -15,7 +22,23 @@ import java.util.UUID;
 @Entity
 @Table(name = "tax_profiles",
         uniqueConstraints = @UniqueConstraint(name = "uk_tax_profiles_koc_id", columnNames = "koc_id"))
+@EntityListeners(AuditingEntityListener.class)
 public class TaxProfileEntity {
+
+    // ----- 4 cột audit (Spring Data JPA auditing, JpaAuditingConfig) -----
+    @CreatedDate
+    @Column(name = "created_at", updatable = false)
+    private LocalDateTime createdAt;
+    @CreatedBy
+    @Column(name = "created_by", updatable = false)
+    private UUID createdBy;
+    @LastModifiedDate
+    @Column(name = "updated_at")
+    private LocalDateTime updatedAt;
+    @LastModifiedBy
+    @Column(name = "updated_by")
+    private UUID updatedBy;
+
 
     @Id
     @Column(name = "id", nullable = false)

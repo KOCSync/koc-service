@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="20261116130500-create-table-oauth_states" author="PhamPhucThien">
+        <preConditions onFail="MARK_RAN">
+            <not><tableExists tableName="oauth_states"/></not>
+        </preConditions>
+        <comment>State + PKCE verifier của luồng OAuth, hết hạn theo expires_at.</comment>
+
+        <sql>
+            CREATE TABLE oauth_states (
+                state             varchar(255),
+                koc_id            uuid,
+                social_account_id uuid,
+                code_verifier     text,
+                expires_at        timestamptz,
+                created_at        timestamptz,
+                created_by        uuid,
+                updated_at        timestamptz,
+                updated_by        uuid
+            );
+            CREATE INDEX idx_oauth_states_state ON oauth_states (state);
+            CREATE INDEX idx_oauth_states_expires_at ON oauth_states (expires_at);
+        </sql>
+
+        <rollback>
+            <sql>DROP TABLE oauth_states;</sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

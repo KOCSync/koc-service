@@ -1,5 +1,11 @@
 package com.influencer.koc.infra.persistence.entity;
 
+import org.springframework.data.annotation.LastModifiedBy;
+import org.springframework.data.annotation.LastModifiedDate;
+import org.springframework.data.annotation.CreatedBy;
+import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+import jakarta.persistence.EntityListeners;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -10,7 +16,23 @@ import java.util.UUID;
 
 @Entity
 @Table(name = "oauth_states")
+@EntityListeners(AuditingEntityListener.class)
 public class OAuthStateEntity {
+
+    // ----- 4 cột audit (Spring Data JPA auditing, JpaAuditingConfig) -----
+    @CreatedDate
+    @Column(name = "created_at", updatable = false)
+    private LocalDateTime createdAt;
+    @CreatedBy
+    @Column(name = "created_by", updatable = false)
+    private UUID createdBy;
+    @LastModifiedDate
+    @Column(name = "updated_at")
+    private LocalDateTime updatedAt;
+    @LastModifiedBy
+    @Column(name = "updated_by")
+    private UUID updatedBy;
+
 
     @Id
     @Column(name = "state", nullable = false)

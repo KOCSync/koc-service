@@ -1,8 +1,8 @@
 # Profile dev (local demo).
-# ddl-auto: validate — Liquibase quan ly schema; Hibernate chi doi chieu.
+# ddl-auto: none — schema do database-migration (local: LIQUIBASE_ENABLED=true) quản lý.
 spring:
   jpa:
     hibernate:
-      ddl-auto: validate
+      ddl-auto: none   # như campaign/identity: schema do database-migration quản lý, Hibernate không đối chiếu
   liquibase:
-    change-log: classpath:db/changelog/db.changelog-master.yaml
+    change-log: classpath:db/changelog/db.changelog-master.xml
