@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="20261116130400-create-table-koc_audit_log" author="PhamPhucThien">
+        <preConditions onFail="MARK_RAN">
+            <not><tableExists tableName="koc_audit_log"/></not>
+        </preConditions>
+        <comment>Nhật ký append-only của koc-service.</comment>
+
+        <sql>
+            CREATE TABLE koc_audit_log (
+                id              uuid,
+                koc_id          uuid,
+                entity_type     varchar(32),
+                entity_id       uuid,
+                event_type      varchar(64),
+                status_from     varchar(32),
+                status_to       varchar(32),
+                actor_id        uuid,
+                payload_summary text,
+                occurred_at     timestamptz,
+                created_at      timestamptz,
+                created_by      uuid,
+                updated_at      timestamptz,
+                updated_by      uuid
+            );
+            CREATE INDEX idx_koc_audit_log_id ON koc_audit_log (id);
+            CREATE INDEX idx_koc_audit_log_koc_id ON koc_audit_log (koc_id);
+            CREATE INDEX idx_koc_audit_log_entity_type_entity_id ON koc_audit_log (entity_type, entity_id);
+        </sql>
+
+        <rollback>
+            <sql>DROP TABLE koc_audit_log;</sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

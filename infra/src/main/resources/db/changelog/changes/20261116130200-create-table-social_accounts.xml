@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="20261116130200-create-table-social_accounts" author="PhamPhucThien">
+        <preConditions onFail="MARK_RAN">
+            <not><tableExists tableName="social_accounts"/></not>
+        </preConditions>
+        <comment>Tài khoản MXH của KOC; verified_at = đã xác minh OAuth (BR-0.1).</comment>
+
+        <sql>
+            CREATE TABLE social_accounts (
+                id                      uuid,
+                koc_id                  uuid,
+                platform                varchar(255),
+                handle                  varchar(255),
+                followers_count         integer,
+                engagement_rate         numeric(38,2),
+                source                  varchar(255),
+                verified_at             timestamptz,
+                oauth_token_encrypted   text,
+                oauth_refresh_encrypted text,
+                oauth_token_expires_at  timestamptz,
+                created_at              timestamptz,
+                created_by              uuid,
+                updated_at              timestamptz,
+                updated_by              uuid
+            );
+            CREATE INDEX idx_social_accounts_id ON social_accounts (id);
+            CREATE INDEX idx_social_accounts_koc_id ON social_accounts (koc_id);
+            CREATE INDEX idx_social_accounts_platform_handle ON social_accounts (platform, handle);
+        </sql>
+
+        <rollback>
+            <sql>DROP TABLE social_accounts;</sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

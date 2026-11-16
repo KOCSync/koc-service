@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="20261116130100-create-table-social_platforms" author="PhamPhucThien">
+        <preConditions onFail="MARK_RAN">
+            <not><tableExists tableName="social_platforms"/></not>
+        </preConditions>
+        <comment>Nền tảng MXH do Admin cấu hình (thay enum platform_type).</comment>
+
+        <sql>
+            CREATE TABLE social_platforms (
+                code                   varchar(32),
+                display_name           varchar(100),
+                enabled                boolean,
+                verification_supported boolean,
+                created_at             timestamptz,
+                created_by             uuid,
+                updated_at             timestamptz,
+                updated_by             uuid
+            );
+            CREATE INDEX idx_social_platforms_code ON social_platforms (code);
+        </sql>
+
+        <rollback>
+            <sql>DROP TABLE social_platforms;</sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

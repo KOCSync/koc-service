@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="20261116130600-create-table-retention_outbox" author="PhamPhucThien">
+        <preConditions onFail="MARK_RAN">
+            <not><tableExists tableName="retention_outbox"/></not>
+        </preConditions>
+        <comment>Outbox sự kiện retention (xoá dữ liệu KOC) gửi Kafka.</comment>
+
+        <sql>
+            CREATE TABLE retention_outbox (
+                event_id     uuid,
+                aggregate_id uuid,
+                routing_key  varchar(255),
+                payload      text,
+                occurred_at  timestamptz,
+                published_at timestamptz,
+                attempts     integer,
+                created_at   timestamptz,
+                created_by   uuid,
+                updated_at   timestamptz,
+                updated_by   uuid
+            );
+            CREATE INDEX idx_retention_outbox_event_id ON retention_outbox (event_id);
+            CREATE INDEX idx_retention_outbox_published_at ON retention_outbox (published_at);
+        </sql>
+
+        <rollback>
+            <sql>DROP TABLE retention_outbox;</sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>
