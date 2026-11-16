@@ -10,13 +10,17 @@ databaseChangeLog:
             sql: |
               SELECT COUNT(*) FROM (
                 SELECT 1 FROM social_accounts
+                 WHERE verified_at IS NOT NULL
                  GROUP BY platform, lower(handle)
                 HAVING COUNT(*) > 1
               ) dup
       changes:
-        # 1 tài khoản MXH chỉ được liên kết vào 1 hồ sơ KOC.
+        # 1 tài khoản MXH (đã xác minh) chỉ được liên kết vào 1 hồ sơ KOC.
+        # Chỉ tính bản ghi đã verify: handle KOC tự khai chưa chứng minh sở hữu — unique trên cả bản
+        # chưa verify thì kẻ xấu khai trước handle người khác là chủ thật không thêm/xác minh được.
         - sql: |
             CREATE UNIQUE INDEX IF NOT EXISTS uk_social_accounts_platform_handle
-              ON social_accounts (platform, lower(handle));
+              ON social_accounts (platform, lower(handle))
+              WHERE verified_at IS NOT NULL;
       rollback:
         - sql: DROP INDEX IF EXISTS uk_social_accounts_platform_handle;

@@ -56,10 +56,11 @@ app:
     jwk-set-uri: ${JWK_SET_URI:http://localhost:8081/.well-known/jwks.json}
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173}
     # AES key cho token OAuth TikTok (A4) — DB chi luu ciphertext, khong luu plaintext.
-    # Prod bat buoc set env OAUTH_TOKEN_KEY (doan string tuy y — SHA-256 thanh key AES-256).
-    oauth-token-key: ${OAUTH_TOKEN_KEY:dev-only-oauth-token-key-set-OAUTH_TOKEN_KEY-in-prod}
+    # BAT BUOC set env OAUTH_TOKEN_KEY (doan string tuy y — SHA-256 thanh key AES-256).
+    # Khong co gia tri mac dinh: thieu key thi app khong khoi dong (default nam trong repo = ai cung giai ma duoc).
+    oauth-token-key: ${OAUTH_TOKEN_KEY:}
     # AES key cho PII — so CCCD tax_profiles.id_number (A7) — RIENG voi OAuth key.
-    pii-key: ${PII_ENCRYPTION_KEY:dev-only-pii-encryption-key-set-PII_ENCRYPTION_KEY-in-prod}
+    pii-key: ${PII_ENCRYPTION_KEY:}   # BAT BUOC, khong default (nhu tren)
   # Internal endpoint /api/v1/internal/** (gate BR-0.1) — SECRET RIENG cua koc
   # (verifier: InternalProfileController/InternalKycController). Moi service 1 env.
   internal:
@@ -116,8 +117,11 @@ management:
     redis:
       enabled: false
 
+# Swagger tat mac dinh (khong lo toan bo API ra internet) — local bat bang SPRINGDOC_ENABLED=true.
 springdoc:
   api-docs:
+    enabled: ${SPRINGDOC_ENABLED:false}
     path: /v3/api-docs
   swagger-ui:
+    enabled: ${SPRINGDOC_ENABLED:false}
     path: /swagger-ui.html
