@@ -67,6 +67,11 @@ app:
     secret: ${KOC_INTERNAL_SECRET:}
   # HMAC key doi chieu CCCD khai bao (tax) vs CCCD da verify (Didit) —
   # chi luu hash, khong luu so plaintext. Gia tri local dat trong start-koc.bat.
+  # identity-service — gắn koc_profile_id vào user sau khi tạo hồ sơ (FC6). Base URL kèm context path
+  # (k8s: http://identity-service.<ns>.svc.cluster.local/identity). Secret = internal secret chung của hệ thống.
+  identity:
+    base-url: ${IDENTITY_SERVICE_URL:http://localhost:8081/identity}
+    internal-secret: ${IDENTITY_INTERNAL_SECRET:}
   kyc:
     document-hmac-key: ${KYC_DOCUMENT_HMAC_KEY:}
     # kyc-service (verification domain da tach rieng) — facade goi internal.

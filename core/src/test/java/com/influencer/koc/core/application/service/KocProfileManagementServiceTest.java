@@ -1,6 +1,9 @@
 package com.influencer.koc.core.application.service;
 
 import com.influencer.koc.core.application.port.in.KocSearchCriteria;
+import com.influencer.koc.core.application.port.in.ManageKocProfileUseCase.CreateCommand;
+import com.influencer.koc.core.application.port.out.RetentionEventOutboxPort;
+import com.influencer.koc.core.domain.exception.IdentityLinkException;
 import com.influencer.koc.core.application.port.in.PageResult;
 import com.influencer.koc.core.application.port.out.KocProfileRepositoryPort;
 import com.influencer.koc.core.domain.model.KocProfile;
@@ -14,6 +17,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class KocProfileManagementServiceTest {
     @Test
@@ -34,6 +38,41 @@ class KocProfileManagementServiceTest {
         assertThat(repository.deleted).isEqualTo(kocId);
         assertThat(emittedKoc[0]).isEqualTo(kocId);
         assertThat(emittedAt[0]).isEqualTo(now);
+    }
+
+    @Test
+    void createGanKocProfileIdVaoIdentity() {
+        UUID userId = UUID.randomUUID();
+        FakeRepository repository = new FakeRepository(UUID.randomUUID());
+        UUID[] linked = new UUID[2];
+        KocProfileManagementService service = new KocProfileManagementService(repository, log -> { },
+                Clock.systemUTC(), RetentionEventOutboxPort.NO_OP, (u, p) -> {
+                    linked[0] = u;
+                    linked[1] = p;
+                });
+
+        KocProfile created = service.create(userId, command());
+
+        assertThat(linked[0]).isEqualTo(userId);
+        assertThat(linked[1]).isEqualTo(created.getId());
+        assertThat(repository.deleted).isNull();
+    }
+
+    @Test
+    void identityLoiThiHuyHoSoVuaTao() {
+        FakeRepository repository = new FakeRepository(UUID.randomUUID());
+        KocProfileManagementService service = new KocProfileManagementService(repository, log -> { },
+                Clock.systemUTC(), RetentionEventOutboxPort.NO_OP, (u, p) -> {
+                    throw new IdentityLinkException("identity down", null);
+                });
+
+        assertThatThrownBy(() -> service.create(UUID.randomUUID(), command()))
+                .isInstanceOf(IdentityLinkException.class);
+        assertThat(repository.deleted).isNotNull();
+    }
+
+    private static CreateCommand command() {
+        return new CreateCommand("Linh Trần", null, null, null, null, null, null);
     }
 
     private static final class FakeRepository implements KocProfileRepositoryPort {
