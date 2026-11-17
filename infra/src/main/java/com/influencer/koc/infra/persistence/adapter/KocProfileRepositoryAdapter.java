@@ -10,6 +10,10 @@ import com.influencer.koc.infra.persistence.repository.KocProfileJpaRepository;
 import com.influencer.koc.infra.persistence.repository.SocialAccountJpaRepository;
 import com.influencer.koc.infra.persistence.repository.TaxProfileJpaRepository;
 import com.influencer.koc.infra.persistence.spec.KocProfileSpec;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.Root;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.jpa.domain.Specification;
@@ -33,9 +37,13 @@ public class KocProfileRepositoryAdapter implements KocProfileRepositoryPort {
     private final SocialAccountJpaRepository socialAccountJpaRepository;
     private final TaxProfileJpaRepository taxProfileJpaRepository;
 
+    private final EntityManager entityManager;
+
     public KocProfileRepositoryAdapter(KocProfileJpaRepository jpaRepository,
                                        SocialAccountJpaRepository socialAccountJpaRepository,
-                                       TaxProfileJpaRepository taxProfileJpaRepository) {
+                                       TaxProfileJpaRepository taxProfileJpaRepository,
+                                       EntityManager entityManager) {
+        this.entityManager = entityManager;
         this.jpaRepository = jpaRepository;
         this.socialAccountJpaRepository = socialAccountJpaRepository;
         this.taxProfileJpaRepository = taxProfileJpaRepository;
@@ -96,5 +104,26 @@ public class KocProfileRepositoryAdapter implements KocProfileRepositoryPort {
         var result = jpaRepository.findAll(spec, PageRequest.of(page, size));
         List<KocProfile> content = result.getContent().stream().map(KocProfileEntity::toDomain).toList();
         return new PageResult<>(content, page, size, result.getTotalElements());
+    }
+
+    @Override
+    public List<KocProfile> random(KocSearchCriteria criteria, Set<UUID> kocIds, int limit) {
+        if (kocIds != null && kocIds.isEmpty()) {
+            return List.of();
+        }
+        // Cùng Specification với search, chỉ thêm ORDER BY random() LIMIT n (Postgres top-N heapsort).
+        Specification<KocProfileEntity> spec = KocProfileSpec.from(criteria, kocIds);
+        CriteriaBuilder cb = entityManager.getCriteriaBuilder();
+        CriteriaQuery<KocProfileEntity> query = cb.createQuery(KocProfileEntity.class);
+        Root<KocProfileEntity> root = query.from(KocProfileEntity.class);
+        query.select(root)
+                .where(spec.toPredicate(root, query, cb))
+                .orderBy(cb.asc(cb.function("random", Double.class)));
+        return entityManager.createQuery(query)
+                .setMaxResults(limit)
+                .getResultList()
+                .stream()
+                .map(KocProfileEntity::toDomain)
+                .toList();
     }
 }
