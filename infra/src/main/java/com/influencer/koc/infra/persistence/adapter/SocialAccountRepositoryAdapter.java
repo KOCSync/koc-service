@@ -42,7 +42,10 @@ public class SocialAccountRepositoryAdapter implements SocialAccountRepositoryPo
             // saveAndFlush để unique violation (platform, handle) nảy ngay trong try-catch.
             return jpaRepository.saveAndFlush(entity).toDomain();
         } catch (DataIntegrityViolationException ex) {
-            throw new SocialAccountAlreadyLinkedException();
+            if (UniqueViolation.is(ex)) {
+                throw new SocialAccountAlreadyLinkedException();
+            }
+            throw ex;
         }
     }
 

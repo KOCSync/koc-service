@@ -8,10 +8,11 @@ import java.math.BigDecimal;
 
 /** Tạo hồ sơ KOC — fullName bắt buộc (REQ_001 nếu thiếu). */
 public record KocProfileCreateRequest(
-        @NotBlank(message = "fullName không được để trống") String fullName,
+        @NotBlank(message = "fullName không được để trống")
+        @Size(max = 255, message = "fullName tối đa 255 ký tự") String fullName,
         String bio,
-        String category,
-        String location,
+        @Size(max = 255, message = "category tối đa 255 ký tự") String category,
+        @Size(max = 255, message = "location tối đa 255 ký tự") String location,
         BigDecimal baseRate,
         String demographics,
         @Size(max = 500, message = "avatarUrl tối đa 500 ký tự")

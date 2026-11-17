@@ -62,7 +62,12 @@ public class KocProfileRepositoryAdapter implements KocProfileRepositoryPort {
             // saveAndFlush để unique violation (user_id) nảy ngay trong try-catch.
             return jpaRepository.saveAndFlush(entity).toDomain();
         } catch (DataIntegrityViolationException ex) {
-            throw new KocProfileAlreadyExistsException();
+            // Chỉ lỗi TRÙNG user_id (tạo song song) mới là "đã có hồ sơ"; lỗi dữ liệu khác khi
+            // cập nhật (chuỗi quá dài, ...) ném tiếp → 422, không báo nhầm 409.
+            if (UniqueViolation.is(ex)) {
+                throw new KocProfileAlreadyExistsException();
+            }
+            throw ex;
         }
     }
 

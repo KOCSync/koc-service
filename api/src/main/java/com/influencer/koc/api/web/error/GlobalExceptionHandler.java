@@ -14,6 +14,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
@@ -96,6 +97,15 @@ public class GlobalExceptionHandler {
             };
         };
         return build(errorCode, ex.getMessage(), null);
+    }
+
+    /** Lỗi dữ liệu từ DB không phải trùng lặp (adapter đã dịch lỗi trùng sang KOC_003). */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ErrorResponse> handleDataIntegrity(DataIntegrityViolationException ex,
+                                                             HttpServletRequest request) {
+        log.warn("Data integrity violation on {} {}: {}", request.getMethod(), request.getRequestURI(),
+                ex.getMostSpecificCause().getMessage());
+        return build(ErrorCode.REQ_004, "Dữ liệu không hợp lệ (quá dài hoặc sai định dạng), kiểm tra lại các trường", null);
     }
 
     @ExceptionHandler(Throwable.class)
