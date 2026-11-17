@@ -8,6 +8,7 @@ import com.influencer.koc.core.application.port.out.SocialAccountRepositoryPort;
 import com.influencer.koc.core.domain.exception.KocProfileNotFoundException;
 import com.influencer.koc.core.domain.model.KocProfile;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -50,5 +51,21 @@ public class KocProfileQueryService implements GetKocProfileQuery {
             }
         }
         return kocProfileRepository.search(criteria, kocIds, page, size);
+    }
+
+    /** Tối đa 50 bản ghi mỗi lần — tránh dựng response quá nặng (mỗi hồ sơ gọi kyc-service). */
+    static final int MAX_RANDOM = 50;
+
+    @Override
+    public List<KocProfile> random(KocSearchCriteria criteria, int limit) {
+        int size = Math.max(1, Math.min(limit, MAX_RANDOM));
+        Set<UUID> kocIds = null;
+        if (criteria.hasSocialFilter()) {
+            kocIds = socialAccountRepository.findKocIdsMatching(criteria);
+            if (kocIds.isEmpty()) {
+                return List.of();
+            }
+        }
+        return kocProfileRepository.random(criteria, kocIds, size);
     }
 }

@@ -88,5 +88,7 @@ class KocProfileManagementServiceTest {
         @Override public void deleteById(UUID id) { deleted = id; }
         @Override public PageResult<KocProfile> search(KocSearchCriteria criteria, Set<UUID> kocIds,
                                                        int page, int size) { return null; }
+        @Override public java.util.List<KocProfile> random(KocSearchCriteria criteria, Set<UUID> kocIds,
+                                                           int limit) { return java.util.List.of(); }
     }
 }

@@ -4,6 +4,7 @@ import com.influencer.koc.core.application.port.in.KocSearchCriteria;
 import com.influencer.koc.core.application.port.in.PageResult;
 import com.influencer.koc.core.domain.model.KocProfile;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -30,4 +31,11 @@ public interface KocProfileRepositoryPort {
      * @param kocIds null = không prefilter social; rỗng = không có kết quả nào
      */
     PageResult<KocProfile> search(KocSearchCriteria criteria, Set<UUID> kocIds, int page, int size);
+
+    /**
+     * Lấy ngẫu nhiên tối đa {@code limit} hồ sơ khớp bộ lọc (ORDER BY random()).
+     *
+     * @param kocIds null = không prefilter social; rỗng = không có kết quả nào
+     */
+    List<KocProfile> random(KocSearchCriteria criteria, Set<UUID> kocIds, int limit);
 }

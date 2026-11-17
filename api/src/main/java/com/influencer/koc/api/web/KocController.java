@@ -30,6 +30,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.UUID;
 
 /** Hồ sơ KOC — contract giữ nguyên; kycStatus aggregate từ kyc-service. */
@@ -140,6 +141,39 @@ public class KocController {
                 .map(resp -> seeAvatar || canSeeAvatar(jwt, resp.userId()) ? resp : resp.stripSensitive())
                 .toList();
         return new PageImpl<>(content, PageRequest.of(page, size), result.totalElements());
+    }
+
+    /**
+     * Lấy ngẫu nhiên {@code limit} KOC (mặc định 10, tối đa 50) — cùng bộ lọc với /search.
+     * Mỗi lần gọi ra danh sách khác nhau.
+     */
+    @GetMapping("/random")
+    @PreAuthorize("hasAnyRole('BUSINESS', 'ADMIN')")
+    public List<KocProfileResponse> random(
+            @RequestParam(required = false) String category,
+            @RequestParam(required = false) com.influencer.koc.core.domain.model.PlatformType platform,
+            @RequestParam(required = false) Integer minFollowers,
+            @RequestParam(required = false) Integer maxFollowers,
+            @RequestParam(required = false) BigDecimal minEngagementRate,
+            @RequestParam(required = false) String location,
+            @RequestParam(required = false) BigDecimal maxBaseRate,
+            @RequestParam(name = "demographicsKey", required = false) String demographicsKey,
+            @RequestParam(name = "demographicsValue", required = false) String demographicsValue,
+            @RequestParam(required = false) BigDecimal minReputation,
+            @RequestParam(required = false) Boolean verifiedOnly,
+            @RequestParam(defaultValue = "10") int limit,
+            @AuthenticationPrincipal Jwt jwt) {
+
+        KocSearchCriteria criteria = new KocSearchCriteria(
+                category, platform, minFollowers, maxFollowers, minEngagementRate,
+                location, maxBaseRate, demographicsKey, demographicsValue,
+                minReputation, verifiedOnly);
+
+        boolean seeAvatar = TokenRoles.isAdmin(jwt);
+        return getQuery.random(criteria, limit).stream()
+                .map(this::toResponse)
+                .map(resp -> seeAvatar || canSeeAvatar(jwt, resp.userId()) ? resp : resp.stripSensitive())
+                .toList();
     }
 
     /** Avatar chỉ hiển thị cho chính chủ hồ sơ hoặc ADMIN. */
