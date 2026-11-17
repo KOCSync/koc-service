@@ -4,6 +4,8 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-web'
     implementation 'org.springframework.boot:spring-boot-starter-validation'
     implementation 'org.springframework.boot:spring-boot-starter-oauth2-resource-server'
+    // DataIntegrityViolationException (GlobalExceptionHandler → 422)
+    implementation 'org.springframework:spring-tx'
     // Page/PageImpl + PageRequest cho GET /koc-profiles/search
     implementation 'org.springframework.data:spring-data-commons'
     implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.9'

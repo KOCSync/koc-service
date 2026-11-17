@@ -7,10 +7,10 @@ import java.math.BigDecimal;
 
 /** Sửa hồ sơ KOC — patch semantics: null/blank = giữ nguyên. */
 public record KocProfileUpdateRequest(
-        String fullName,
+        @Size(max = 255, message = "fullName tối đa 255 ký tự") String fullName,
         String bio,
-        String category,
-        String location,
+        @Size(max = 255, message = "category tối đa 255 ký tự") String category,
+        @Size(max = 255, message = "location tối đa 255 ký tự") String location,
         BigDecimal baseRate,
         String demographics,
         @Size(max = 500, message = "avatarUrl tối đa 500 ký tự")

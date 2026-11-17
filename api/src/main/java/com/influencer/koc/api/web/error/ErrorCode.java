@@ -18,6 +18,8 @@ public enum ErrorCode {
     REQ_001("REQ_001", HttpStatus.BAD_REQUEST, "Bad Request"),
     REQ_002("REQ_002", HttpStatus.BAD_REQUEST, "Bad Request"),
     REQ_003("REQ_003", HttpStatus.BAD_REQUEST, "Bad Request"),
+    /** Dữ liệu không lưu được vào DB (quá dài, sai kiểu, ...) — trước đây bị báo nhầm thành 409. */
+    REQ_004("REQ_004", HttpStatus.UNPROCESSABLE_ENTITY, "Unprocessable Entity"),
     SYS_001("SYS_001", HttpStatus.INTERNAL_SERVER_ERROR, "Internal Server Error"),
     /** Service phụ thuộc (identity, ...) lỗi / không gọi được. */
     SYS_002("SYS_002", HttpStatus.BAD_GATEWAY, "Bad Gateway");
