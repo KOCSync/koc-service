@@ -39,6 +39,9 @@ import java.util.UUID;
 public class KocController {
 
     private static final String NOT_STARTED = "NOT_STARTED";
+    /** kyc-service không gọi được — FE coi như chưa có thông tin KYC */
+    private static final String KYC_UNAVAILABLE = "UNAVAILABLE";
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(KocController.class);
 
     private final ManageKocProfileUseCase manageUseCase;
     private final GetKocProfileQuery getQuery;
@@ -181,12 +184,23 @@ public class KocController {
         return TokenRoles.isAdmin(jwt) || TokenRoles.userId(jwt).equals(profileUserId);
     }
 
-    /** kycStatus aggregate từ kyc-service (source of truth) — chưa verify → NOT_STARTED. */
+    /**
+     * kycStatus aggregate từ kyc-service (source of truth) — chưa verify → NOT_STARTED.
+     * Chỉ để HIỂN THỊ nên fail-open: kyc-service lỗi/chưa deploy thì vẫn trả hồ sơ (kycStatus UNAVAILABLE),
+     * không làm hỏng GET/PUT hồ sơ, search, random. Các chỗ cần chặn (tax profile, eligibility nội bộ)
+     * vẫn fail-closed như cũ.
+     */
     private KocProfileResponse toResponse(KocProfile profile) {
-        String kycStatus = kycGateway.getRecord(profile.getId())
-                .map(KycGatewayPort.KycRecord::status)
-                .filter(status -> status != null && !status.isBlank())
-                .orElse(NOT_STARTED);
+        String kycStatus;
+        try {
+            kycStatus = kycGateway.getRecord(profile.getId())
+                    .map(KycGatewayPort.KycRecord::status)
+                    .filter(status -> status != null && !status.isBlank())
+                    .orElse(NOT_STARTED);
+        } catch (RuntimeException e) {
+            log.warn("kyc-service không trả được trạng thái KYC cho KOC {}: {}", profile.getId(), e.getMessage());
+            kycStatus = KYC_UNAVAILABLE;
+        }
         return KocProfileResponse.of(profile, socialQuery.listByKocId(profile.getId()), kycStatus);
     }
 }
