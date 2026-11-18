@@ -59,7 +59,7 @@ apps  ──► api   ──► core
 | DELETE | `/api/v1/social-accounts/{id}` | KOC, ADMIN |
 | PATCH | `/api/v1/social-accounts/{id}/verify` | ADMIN |
 | POST | `/api/v1/social-accounts/{id}/reverify` | ADMIN — gọi lại OAuth lấy số liệu thật |
-| GET | `/api/v1/social-accounts/oauth/{id}/authorize` | KOC — redirect sang TikTok |
+| GET | `/api/v1/social-accounts/oauth/{id}/authorize-url` | KOC — trả JSON URL để mở browser |
 | GET | `/api/v1/social-accounts/oauth/callback` | public — TikTok redirect về |
 | PUT | `/api/v1/tax-profiles/mine` | KOC, ADMIN |
 | GET | `/api/v1/tax-profiles/mine` | KOC, ADMIN — CCCD trả về dạng mask `0792****78` |

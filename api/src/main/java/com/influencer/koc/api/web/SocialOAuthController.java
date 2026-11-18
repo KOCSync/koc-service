@@ -16,16 +16,15 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.io.IOException;
 import java.util.Map;
 import java.util.UUID;
 
 /**
- * Luồng OAuth TikTok — xác minh follower/engagement thật từ API (fix A1).
+ * Luồng OAuth — xác minh follower/engagement thật từ API (fix A1).
  *
  * <p>Flow:
- * 1. GET /{id}/authorize → 302 redirect sang TikTok login.
- * 2. TikTok redirect về /oauth/callback?code=xxx&state=yyy (public, không cần JWT).
+ * 1. GET /{id}/authorize-url → trả JSON {"url": "https://..."} (frontend mở bằng browser).
+ * 2. Platform redirect về /oauth/callback?code=xxx&state=yyy (public, không cần JWT).
  * 3. Callback trả JSON (Option A — chưa có frontend).</p>
  */
 @RestController
@@ -42,18 +41,17 @@ public class SocialOAuthController {
     }
 
     /**
-     * KOC bấm "Xác minh qua TikTok" → server redirect sang TikTok login.
+     * KOC bấm "Xác minh qua MXH" → trả URL để frontend mở browser.
      * Cần JWT (KOC tự xác minh tài khoản của mình).
      */
-    @GetMapping("/{id}/authorize")
+    @GetMapping("/{id}/authorize-url")
     @PreAuthorize("hasRole('KOC')")
-    public void authorize(@PathVariable UUID id,
-                          @AuthenticationPrincipal Jwt jwt,
-                          jakarta.servlet.http.HttpServletResponse response) throws IOException {
+    public Map<String, String> authorizeUrl(@PathVariable UUID id,
+                                             @AuthenticationPrincipal Jwt jwt) {
 
         UUID kocId = kocProfileQuery.getMine(TokenRoles.userId(jwt)).getId();
         String authUrl = oauthUseCase.getAuthorizeUrl(kocId, id);
-        response.sendRedirect(authUrl);
+        return Map.of("url", authUrl);
     }
 
     /**
@@ -70,9 +68,15 @@ public class SocialOAuthController {
         }
         try {
             SocialAccount account = oauthUseCase.handleCallback(code, state);
+            String platformName = switch (account.getPlatform()) {
+                case TIKTOK -> "TikTok";
+                case FACEBOOK -> "Facebook";
+                case YOUTUBE -> "YouTube";
+                case INSTAGRAM -> "Instagram";
+            };
             return Map.of(
                     "status", "success",
-                    "message", "Xác minh TikTok thành công",
+                    "message", "Xác minh " + platformName + " thành công",
                     "accountId", account.getId().toString(),
                     "followersCount", account.getFollowersCount() == null ? 0 : account.getFollowersCount(),
                     "engagementRate", account.getEngagementRate() == null ? 0 : account.getEngagementRate(),
