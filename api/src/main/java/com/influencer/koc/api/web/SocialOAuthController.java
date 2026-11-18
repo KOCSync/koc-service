@@ -70,9 +70,15 @@ public class SocialOAuthController {
         }
         try {
             SocialAccount account = oauthUseCase.handleCallback(code, state);
+            String platformName = switch (account.getPlatform()) {
+                case TIKTOK -> "TikTok";
+                case FACEBOOK -> "Facebook";
+                case YOUTUBE -> "YouTube";
+                case INSTAGRAM -> "Instagram";
+            };
             return Map.of(
                     "status", "success",
-                    "message", "Xác minh TikTok thành công",
+                    "message", "Xác minh " + platformName + " thành công",
                     "accountId", account.getId().toString(),
                     "followersCount", account.getFollowersCount() == null ? 0 : account.getFollowersCount(),
                     "engagementRate", account.getEngagementRate() == null ? 0 : account.getEngagementRate(),

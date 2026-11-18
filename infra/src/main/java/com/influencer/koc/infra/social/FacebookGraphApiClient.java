@@ -1,37 +1,35 @@
 package com.influencer.koc.infra.social;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.influencer.koc.core.application.port.out.PlatformApiPort;
 import com.influencer.koc.core.domain.model.PlatformType;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
+import java.net.URI;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Goi Facebook Graph API (Meta) — OAuth user token + Page token de lay
- * followers_count (yeu cau Facebook Page).
- *
- * <ul>
- *   <li>OAuth: dialog + access_token (chi code->token, khong PKCE).</li>
- *   <li>Token ngan han: fb_exchange_token (long-lived ~60 ngay).</li>
- *   <li>//me/accounts bang long-lived token → Page token (cung long-lived).</li>
- *   <li>Metrics: followers_count tu /{pageId}?fields=followers_count.</li>
- *   <li>Verify bai: {@code /me/posts} (user_posts) tim id bai + message.</li>
- * </ul>
- */
 @Component
 public class FacebookGraphApiClient implements PlatformApiPort {
 
     private static final int MAX_PAGES = 20;
     private static final int PAGE_SIZE = 100;
+    private static final ObjectMapper MAPPER = new ObjectMapper();
 
     private final FacebookOAuthProperties properties;
     private final RestClient restClient;
 
+    @Autowired
     public FacebookGraphApiClient(FacebookOAuthProperties properties) {
+        this(properties, RestClient.create());
+    }
+
+    FacebookGraphApiClient(FacebookOAuthProperties properties, RestClient restClient) {
         this.properties = properties;
-        this.restClient = RestClient.create();
+        this.restClient = restClient;
     }
 
     @Override
@@ -75,40 +73,48 @@ public class FacebookGraphApiClient implements PlatformApiPort {
     }
 
     private PlatformToken exchangeToken(String url) {
-        Map<String, Object> response = restClient.get()
-                .uri(url)
-                .retrieve()
-                .body(Map.class);
-
-        if (response == null || !(response.get("access_token") instanceof String accessToken)
-                || accessToken.isBlank()) {
-            throw new IllegalStateException("Khong lay duoc access_token tu Facebook: " + response);
+        try {
+            String raw = restClient.get()
+                    .uri(URI.create(url))
+                    .retrieve()
+                    .body(String.class);
+            Map<String, Object> response = MAPPER.readValue(raw, new TypeReference<Map<String, Object>>() {});
+            if (response == null || !(response.get("access_token") instanceof String accessToken)
+                    || accessToken.isBlank()) {
+                throw new IllegalStateException("Khong lay duoc access_token tu Facebook: " + response);
+            }
+            Long expires = MetaGraphSupport.toLong(response.get("expires_in"));
+            return new PlatformToken(accessToken, null, expires);
+        } catch (Exception e) {
+            throw new IllegalStateException("Loi parse response tu Facebook: " + e.getMessage(), e);
         }
-        Long expires = MetaGraphSupport.toLong(response.get("expires_in"));
-        return new PlatformToken(accessToken, null, expires);
+    }
+
+    private Map<String, Object> getJson(String url, String accessToken) {
+        try {
+            String raw = restClient.get()
+                    .uri(URI.create(url))
+                    .header("Authorization", "Bearer " + accessToken)
+                    .retrieve()
+                    .body(String.class);
+            return MAPPER.readValue(raw, new TypeReference<Map<String, Object>>() {});
+        } catch (Exception e) {
+            throw new IllegalStateException("Loi goi Facebook API: " + e.getMessage(), e);
+        }
     }
 
     @Override
-    @SuppressWarnings("unchecked")
     public PlatformUserInfo fetchUserInfo(String accessToken) {
-        // Lay user info (id, name)
-        Map<String, Object> user = restClient.get()
-                .uri(properties.baseUrl() + "/me?fields=id,name")
-                .header("Authorization", "Bearer " + accessToken)
-                .retrieve()
-                .body(Map.class);
+        Map<String, Object> user = getJson(
+                properties.baseUrl() + "/me?fields=id,name", accessToken);
 
         if (user == null || user.get("name") == null) {
             throw new IllegalStateException("Facebook khong tra duoc user info: " + user);
         }
         String name = String.valueOf(user.get("name"));
 
-        // Lay Page cua user de lay follower count
-        Map<String, Object> accounts = restClient.get()
-                .uri(properties.baseUrl() + "/me/accounts?fields=id,name,access_token")
-                .header("Authorization", "Bearer " + accessToken)
-                .retrieve()
-                .body(Map.class);
+        Map<String, Object> accounts = getJson(
+                properties.baseUrl() + "/me/accounts?fields=id,name,access_token", accessToken);
 
         List<Map<String, Object>> pages = MetaGraphSupport.listOf(accounts.get("data"));
         if (pages.isEmpty()) {
@@ -120,11 +126,8 @@ public class FacebookGraphApiClient implements PlatformApiPort {
         String pageToken = String.valueOf(firstPage.get("access_token"));
         String pageId = String.valueOf(firstPage.get("id"));
 
-        Map<String, Object> pageInfo = restClient.get()
-                .uri(properties.baseUrl() + "/" + pageId + "?fields=followers_count,name")
-                .header("Authorization", "Bearer " + pageToken)
-                .retrieve()
-                .body(Map.class);
+        Map<String, Object> pageInfo = getJson(
+                properties.baseUrl() + "/" + pageId + "?fields=followers_count,name", pageToken);
 
         Integer followers = pageInfo != null
                 ? MetaGraphSupport.toInt(pageInfo.get("followers_count")) : null;
@@ -138,11 +141,7 @@ public class FacebookGraphApiClient implements PlatformApiPort {
     public PlatformVideoInfo fetchVideoInfo(String accessToken, String videoId) {
         String url = properties.baseUrl() + "/me/posts?fields=id,message&limit=" + PAGE_SIZE;
         for (int page = 0; page < MAX_PAGES; page++) {
-            Map<String, Object> response = restClient.get()
-                    .uri(url)
-                    .header("Authorization", "Bearer " + accessToken)
-                    .retrieve()
-                    .body(Map.class);
+            Map<String, Object> response = getJson(url, accessToken);
 
             if (response == null) {
                 throw new IllegalStateException("Facebook /me/posts tra ve rong");
