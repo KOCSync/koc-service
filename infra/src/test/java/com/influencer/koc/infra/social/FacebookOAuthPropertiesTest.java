@@ -23,7 +23,7 @@ class FacebookOAuthPropertiesTest {
     }
 
     @Test
-    void buildAuthUrl_containsScopeWithPages() {
+    void buildAuthUrl_containsPublicProfileEmailUserPosts() {
         FacebookOAuthProperties props = new FacebookOAuthProperties(
                 "a", "b", "http://localhost/cb");
         FacebookGraphApiClient client = new FacebookGraphApiClient(props);
@@ -31,7 +31,7 @@ class FacebookOAuthPropertiesTest {
         assertThat(url)
                 .contains("client_id=a")
                 .contains("redirect_uri=http%3A%2F%2Flocalhost%2Fcb")
-                .contains("scope=public_profile,email,pages_show_list,pages_read_engagement")
+                .contains("scope=public_profile,email,user_posts")
                 .contains("state=test123");
     }
 }

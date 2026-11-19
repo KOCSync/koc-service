@@ -42,7 +42,7 @@ public class FacebookGraphApiClient implements PlatformApiPort {
         return properties.authUrl()
                 + "?client_id=" + properties.clientId()
                 + "&redirect_uri=" + MetaGraphSupport.encode(properties.redirectUri())
-                + "&scope=public_profile,email,pages_show_list,pages_read_engagement"
+                + "&scope=public_profile,email,user_posts"
                 + "&response_type=code"
                 + "&state=" + state;
     }
@@ -113,28 +113,7 @@ public class FacebookGraphApiClient implements PlatformApiPort {
         }
         String name = String.valueOf(user.get("name"));
 
-        Map<String, Object> accounts = getJson(
-                properties.baseUrl() + "/me/accounts?fields=id,name,access_token", accessToken);
-
-        List<Map<String, Object>> pages = MetaGraphSupport.listOf(accounts.get("data"));
-        if (pages.isEmpty()) {
-            throw new IllegalStateException(
-                    "Tai khoan Facebook khong co Page — can co Facebook Page de lay so lieu. "
-                  + "Tao Page tai facebook.com/pages/create");
-        }
-        Map<String, Object> firstPage = pages.get(0);
-        String pageToken = String.valueOf(firstPage.get("access_token"));
-        String pageId = String.valueOf(firstPage.get("id"));
-
-        Map<String, Object> pageInfo = getJson(
-                properties.baseUrl() + "/" + pageId + "?fields=followers_count,name", pageToken);
-
-        Integer followers = pageInfo != null
-                ? MetaGraphSupport.toInt(pageInfo.get("followers_count")) : null;
-
-        String pageName = firstPage.get("name") != null
-                ? String.valueOf(firstPage.get("name")) : name;
-        return new PlatformUserInfo(pageName, followers, null);
+        return new PlatformUserInfo(name, null, null);
     }
 
     @Override
