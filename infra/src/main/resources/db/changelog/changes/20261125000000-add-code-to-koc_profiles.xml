@@ -16,8 +16,14 @@
         </sql>
 
         <sql>
-            UPDATE koc_profiles SET code = 'KOC' || lpad((row_number() OVER (ORDER BY created_at))::text, 6, '0')
-            WHERE code IS NULL;
+            UPDATE koc_profiles
+            SET code = sub.code
+            FROM (
+              SELECT id, 'KOC' || lpad(row_number() OVER (ORDER BY created_at)::text, 6, '0') AS code
+              FROM koc_profiles
+              WHERE code IS NULL
+            ) sub
+            WHERE koc_profiles.id = sub.id;
         </sql>
 
         <sql>
