@@ -18,6 +18,8 @@ public interface KocProfileRepositoryPort {
 
     Optional<KocProfile> findByUserId(UUID userId);
 
+    Optional<KocProfile> findByCode(String code);
+
     boolean existsByUserId(UUID userId);
 
     boolean existsByCode(String code);

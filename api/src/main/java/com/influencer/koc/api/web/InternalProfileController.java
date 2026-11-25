@@ -81,6 +81,22 @@ public class InternalProfileController {
     }
 
     /**
+     * Tra c&#x1B0;u KOC profile theo code (mã h&#x1ED3; s&#x1A1;).
+     * Dùng cho campaign-service và các internal service khác.
+     */
+    @GetMapping("/koc-profiles/by-code/{code}")
+    public Map<String, Object> findByCode(@PathVariable String code,
+                                            @RequestHeader(name = "X-Internal-Secret", required = false)
+                                            String secret) {
+        assertSecret(secret);
+        var profile = profiles.findByCode(code)
+                .orElseThrow(() -> new KocProfileNotFoundException("code " + code));
+        return Map.of(
+                "id", profile.getId().toString(),
+                "fullName", profile.getFullName());
+    }
+
+    /**
      * Chống gian lận — content-service báo kết quả final-verify:
      * pass → cộng điểm theo engagement, fail → trừ. Response = điểm mới.
      */

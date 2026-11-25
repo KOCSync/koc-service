@@ -83,6 +83,7 @@ class KocProfileManagementServiceTest {
         @Override public KocProfile save(KocProfile profile) { return profile; }
         @Override public Optional<KocProfile> findById(UUID id) { return Optional.empty(); }
         @Override public Optional<KocProfile> findByUserId(UUID userId) { return Optional.empty(); }
+        @Override public Optional<KocProfile> findByCode(String code) { return Optional.empty(); }
         @Override public boolean existsByUserId(UUID userId) { return false; }
         @Override public boolean existsByCode(String code) { return false; }
         @Override public boolean existsById(UUID id) { return existing.equals(id); }

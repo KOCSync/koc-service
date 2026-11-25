@@ -82,6 +82,11 @@ public class KocProfileRepositoryAdapter implements KocProfileRepositoryPort {
     }
 
     @Override
+    public Optional<KocProfile> findByCode(String code) {
+        return jpaRepository.findByCode(code).map(KocProfileEntity::toDomain);
+    }
+
+    @Override
     public boolean existsByUserId(UUID userId) {
         return jpaRepository.existsByUserId(userId);
     }
