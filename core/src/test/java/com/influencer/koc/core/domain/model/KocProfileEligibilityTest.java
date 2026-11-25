@@ -15,7 +15,7 @@ class KocProfileEligibilityTest {
     private static final Instant NOW = Instant.parse("2026-01-01T00:00:00Z");
 
     private static KocProfile profile(String bio, String category, String location, BigDecimal baseRate) {
-        return KocProfile.create(UUID.randomUUID(), "Nguyen Van A", bio, category, location,
+        return KocProfile.create(UUID.randomUUID(), "KOC000001", "Nguyen Van A", bio, category, location,
                 baseRate, null, null, NOW);
     }
 

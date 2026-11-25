@@ -11,5 +11,7 @@ public interface KocProfileJpaRepository extends JpaRepository<KocProfileEntity,
 
     boolean existsByUserId(UUID userId);
 
+    boolean existsByCode(String code);
+
     KocProfileEntity findByUserId(UUID userId);
 }

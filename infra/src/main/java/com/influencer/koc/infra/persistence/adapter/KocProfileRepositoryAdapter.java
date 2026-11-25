@@ -87,6 +87,11 @@ public class KocProfileRepositoryAdapter implements KocProfileRepositoryPort {
     }
 
     @Override
+    public boolean existsByCode(String code) {
+        return jpaRepository.existsByCode(code);
+    }
+
+    @Override
     public boolean existsById(UUID id) {
         return jpaRepository.existsById(id);
     }

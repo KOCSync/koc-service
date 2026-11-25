@@ -17,6 +17,7 @@ import java.util.UUID;
 public record KocProfileResponse(
         UUID id,
         UUID userId,
+        String code,
         String fullName,
         String bio,
         String category,
@@ -35,7 +36,7 @@ public record KocProfileResponse(
                                         List<SocialAccount> socialAccounts,
                                         String kycStatus) {
         return new KocProfileResponse(
-                profile.getId(), profile.getUserId(), profile.getFullName(), profile.getBio(),
+                profile.getId(), profile.getUserId(), profile.getCode(), profile.getFullName(), profile.getBio(),
                 profile.getCategory(), profile.getLocation(), profile.getBaseRate(),
                 profile.getDemographics(), profile.getReputationScore(),
                 profile.getAvatarUrl(),
@@ -51,7 +52,7 @@ public record KocProfileResponse(
         if (avatarUrl == null) {
             return this;
         }
-        return new KocProfileResponse(id, userId, fullName, bio, category, location, baseRate,
+        return new KocProfileResponse(id, userId, code, fullName, bio, category, location, baseRate,
                 demographics, reputationScore, null, kycStatus, eligibleForInvitation,
                 createdAt, updatedAt, socialAccounts);
     }

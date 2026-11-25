@@ -20,6 +20,8 @@ public interface KocProfileRepositoryPort {
 
     boolean existsByUserId(UUID userId);
 
+    boolean existsByCode(String code);
+
     boolean existsById(UUID id);
 
     /** Xóa hồ sơ + social accounts + tax profile (cascade trong 1 transaction). */

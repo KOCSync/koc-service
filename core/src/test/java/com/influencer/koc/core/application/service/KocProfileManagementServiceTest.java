@@ -84,6 +84,7 @@ class KocProfileManagementServiceTest {
         @Override public Optional<KocProfile> findById(UUID id) { return Optional.empty(); }
         @Override public Optional<KocProfile> findByUserId(UUID userId) { return Optional.empty(); }
         @Override public boolean existsByUserId(UUID userId) { return false; }
+        @Override public boolean existsByCode(String code) { return false; }
         @Override public boolean existsById(UUID id) { return existing.equals(id); }
         @Override public void deleteById(UUID id) { deleted = id; }
         @Override public PageResult<KocProfile> search(KocSearchCriteria criteria, Set<UUID> kocIds,

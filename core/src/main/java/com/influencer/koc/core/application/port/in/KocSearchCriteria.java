@@ -8,7 +8,8 @@ import java.math.BigDecimal;
  * Bộ lọc search KOC — core định nghĩa, infra dịch sang Specification
  * (spring-data không được rò vào core).
  */
-public record KocSearchCriteria(String category,
+public record KocSearchCriteria(String code,
+                                String category,
                                 PlatformType platform,
                                 Integer minFollowers,
                                 Integer maxFollowers,

@@ -17,6 +17,7 @@ public class KocProfile {
 
     private final UUID id;
     private final UUID userId;
+    private final String code;
     private String fullName;
     private String bio;
     private String category;
@@ -28,12 +29,13 @@ public class KocProfile {
     private final Instant createdAt;
     private Instant updatedAt;
 
-    private KocProfile(UUID id, UUID userId, String fullName, String bio, String category,
+    private KocProfile(UUID id, UUID userId, String code, String fullName, String bio, String category,
                        String location, BigDecimal baseRate, String demographics,
                        BigDecimal reputationScore, String avatarUrl,
                        Instant createdAt, Instant updatedAt) {
         this.id = Objects.requireNonNull(id, "id");
         this.userId = Objects.requireNonNull(userId, "userId");
+        this.code = Objects.requireNonNull(code, "code");
         this.fullName = Objects.requireNonNull(fullName, "fullName");
         this.bio = bio;
         this.category = category;
@@ -46,20 +48,20 @@ public class KocProfile {
         this.updatedAt = Objects.requireNonNull(updatedAt, "updatedAt");
     }
 
-    public static KocProfile create(UUID userId, String fullName, String bio, String category,
+    public static KocProfile create(UUID userId, String code, String fullName, String bio, String category,
                                     String location, BigDecimal baseRate, String demographics,
                                     String avatarUrl, Instant now) {
         Objects.requireNonNull(now, "now");
-        return new KocProfile(UUID.randomUUID(), userId, fullName, bio, category, location,
+        return new KocProfile(UUID.randomUUID(), userId, code, fullName, bio, category, location,
                 baseRate, demographics, BigDecimal.ZERO, avatarUrl, now, now);
     }
 
     /** Dựng lại từ persistence — không sinh id/timestamp mới. */
-    public static KocProfile restore(UUID id, UUID userId, String fullName, String bio, String category,
+    public static KocProfile restore(UUID id, UUID userId, String code, String fullName, String bio, String category,
                                      String location, BigDecimal baseRate, String demographics,
                                      BigDecimal reputationScore, String avatarUrl,
                                      Instant createdAt, Instant updatedAt) {
-        return new KocProfile(id, userId, fullName, bio, category, location, baseRate,
+        return new KocProfile(id, userId, code, fullName, bio, category, location, baseRate,
                 demographics, reputationScore, avatarUrl, createdAt, updatedAt);
     }
 
@@ -161,6 +163,10 @@ public class KocProfile {
 
     public UUID getUserId() {
         return userId;
+    }
+
+    public String getCode() {
+        return code;
     }
 
     public String getFullName() {

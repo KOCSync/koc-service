@@ -117,6 +117,7 @@ public class KocController {
     @GetMapping("/search")
     @PreAuthorize("hasAnyRole('BUSINESS', 'ADMIN')")
     public Page<KocProfileResponse> search(
+            @RequestParam(required = false) String code,
             @RequestParam(required = false) String category,
             @RequestParam(required = false) com.influencer.koc.core.domain.model.PlatformType platform,
             @RequestParam(required = false) Integer minFollowers,
@@ -133,7 +134,7 @@ public class KocController {
             @AuthenticationPrincipal Jwt jwt) {
 
         KocSearchCriteria criteria = new KocSearchCriteria(
-                category, platform, minFollowers, maxFollowers, minEngagementRate,
+                code, category, platform, minFollowers, maxFollowers, minEngagementRate,
                 location, maxBaseRate, demographicsKey, demographicsValue,
                 minReputation, verifiedOnly);
 
@@ -153,6 +154,7 @@ public class KocController {
     @GetMapping("/random")
     @PreAuthorize("hasAnyRole('BUSINESS', 'ADMIN')")
     public List<KocProfileResponse> random(
+            @RequestParam(required = false) String code,
             @RequestParam(required = false) String category,
             @RequestParam(required = false) com.influencer.koc.core.domain.model.PlatformType platform,
             @RequestParam(required = false) Integer minFollowers,
@@ -168,7 +170,7 @@ public class KocController {
             @AuthenticationPrincipal Jwt jwt) {
 
         KocSearchCriteria criteria = new KocSearchCriteria(
-                category, platform, minFollowers, maxFollowers, minEngagementRate,
+                code, category, platform, minFollowers, maxFollowers, minEngagementRate,
                 location, maxBaseRate, demographicsKey, demographicsValue,
                 minReputation, verifiedOnly);
 

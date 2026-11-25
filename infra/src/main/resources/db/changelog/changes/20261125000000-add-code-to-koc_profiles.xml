@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="20261125000000-add-code-to-koc_profiles" author="moderation-service">
+        <preConditions onFail="MARK_RAN">
+            <not><columnExists tableName="koc_profiles" columnName="code"/></not>
+        </preConditions>
+        <comment>Thêm mã code unique (KOC + 6 số) cho KOC profile.</comment>
+
+        <sql>
+            ALTER TABLE koc_profiles ADD COLUMN code VARCHAR(9);
+        </sql>
+
+        <sql>
+            UPDATE koc_profiles SET code = 'KOC' || lpad((row_number() OVER (ORDER BY created_at))::text, 6, '0')
+            WHERE code IS NULL;
+        </sql>
+
+        <sql>
+            ALTER TABLE koc_profiles ALTER COLUMN code SET NOT NULL;
+        </sql>
+
+        <sql>
+            CREATE UNIQUE INDEX uk_koc_profiles_code ON koc_profiles (code);
+        </sql>
+
+        <rollback>
+            <sql>ALTER TABLE koc_profiles DROP COLUMN code;</sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

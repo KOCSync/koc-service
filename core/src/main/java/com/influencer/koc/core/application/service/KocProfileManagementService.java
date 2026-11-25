@@ -10,6 +10,7 @@ import com.influencer.koc.core.domain.exception.KocProfileAlreadyExistsException
 import com.influencer.koc.core.domain.exception.KocProfileNotFoundException;
 import com.influencer.koc.core.domain.model.KocAuditEventType;
 import com.influencer.koc.core.domain.model.KocAuditLog;
+import com.influencer.koc.core.domain.model.KocCodeGenerator;
 import com.influencer.koc.core.domain.model.KocProfile;
 
 import java.time.Clock;
@@ -58,6 +59,7 @@ public class KocProfileManagementService implements ManageKocProfileUseCase {
         }
         KocProfile profile = KocProfile.create(
                 userId,
+                KocCodeGenerator.generate(code -> repository.existsByCode(code)),
                 command.fullName(), command.bio(), command.category(),
                 command.location(), command.baseRate(), command.demographics(),
                 command.avatarUrl(), clock.instant());

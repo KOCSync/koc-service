@@ -43,6 +43,9 @@ public class KocProfileEntity {
     @Column(name = "user_id", nullable = false)
     private UUID userId;
 
+    @Column(name = "code", nullable = false, unique = true)
+    private String code;
+
     @Column(name = "full_name", nullable = false)
     private String fullName;
 
@@ -80,6 +83,7 @@ public class KocProfileEntity {
         KocProfileEntity entity = new KocProfileEntity();
         entity.id = profile.getId();
         entity.userId = profile.getUserId();
+        entity.code = profile.getCode();
         entity.fullName = profile.getFullName();
         entity.bio = profile.getBio();
         entity.category = profile.getCategory();
@@ -107,7 +111,7 @@ public class KocProfileEntity {
     }
 
     public KocProfile toDomain() {
-        return KocProfile.restore(id, userId, fullName, bio, category, location,
+        return KocProfile.restore(id, userId, code, fullName, bio, category, location,
                 baseRate, demographics, reputationScore, avatarUrl,
                 createdAt.toInstant(ZoneOffset.UTC), updatedAt.toInstant(ZoneOffset.UTC));
     }

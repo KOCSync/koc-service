@@ -27,7 +27,11 @@ public final class KocProfileSpec {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
 
-            if (kocIds != null) {
+            if (criteria.code() != null && !criteria.code().isBlank()) {
+                predicates.add(cb.equal(root.get("code"), criteria.code()));
+            }
+
+            if (kocIds != null && criteria.code() == null) {
                 predicates.add(root.get("id").in(kocIds));
             }
             if (criteria.category() != null && !criteria.category().isBlank()) {
