@@ -77,7 +77,7 @@ public class InternalProfileController {
         assertSecret(secret);
         var profile = profiles.findByUserId(userId)
                 .orElseThrow(() -> new KocProfileNotFoundException("userId " + userId));
-        return Map.of("kocId", profile.getId());
+        return Map.of("kocId", profile.getId(), "code", profile.getCode());
     }
 
     /**
