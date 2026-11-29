@@ -88,6 +88,13 @@ public class UseCaseConfig {
     }
 
     @Bean
+    com.influencer.koc.core.application.service.PayoutAccountService payoutAccountService(
+            com.influencer.koc.core.application.port.out.PayoutAccountRepositoryPort repository,
+            com.influencer.koc.core.application.port.out.KocAuditLogPort auditLog) {
+        return new com.influencer.koc.core.application.service.PayoutAccountService(repository, auditLog);
+    }
+
+    @Bean
     TaxProfileManagementService taxProfileManagementService(TaxProfileRepositoryPort repository,
                                                             KycGatewayPort kycGateway,
                                                             KocAuditLogPort auditLog,

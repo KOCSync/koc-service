@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="20261129000000-create-table-koc_payout_accounts" author="koc-service">
+        <preConditions onFail="MARK_RAN">
+            <not><tableExists tableName="koc_payout_accounts"/></not>
+        </preConditions>
+        <comment>Tài khoản ngân hàng nhận thù lao của KOC (số tài khoản mã hoá AES-256-GCM).</comment>
+
+        <sql>
+            CREATE TABLE koc_payout_accounts (
+                id                       uuid,
+                koc_id                   uuid,
+                bank_bin                 varchar(6),
+                account_number_encrypted varchar(512),
+                account_holder_name      varchar(100),
+                created_at               timestamptz,
+                created_by               uuid,
+                updated_at               timestamptz,
+                updated_by               uuid
+            );
+            CREATE INDEX idx_koc_payout_accounts_id ON koc_payout_accounts (id);
+            CREATE INDEX idx_koc_payout_accounts_koc_id ON koc_payout_accounts (koc_id);
+        </sql>
+
+        <rollback>
+            <sql>DROP TABLE koc_payout_accounts;</sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

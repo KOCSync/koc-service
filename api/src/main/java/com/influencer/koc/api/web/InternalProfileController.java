@@ -35,10 +35,12 @@ public class InternalProfileController {
     private final byte[] internalSecret;
     private final KocProfileManagementService profileManagement;
     private final SocialAccountRepositoryPort socialAccounts;
+    private final com.influencer.koc.core.application.port.in.ManagePayoutAccountUseCase payoutAccounts;
 
     public InternalProfileController(KocProfileRepositoryPort profiles,
                                      KocProfileManagementService profileManagement,
                                      SocialAccountRepositoryPort socialAccounts,
+                                     com.influencer.koc.core.application.port.in.ManagePayoutAccountUseCase payoutAccounts,
                                      @Value("${app.internal.secret}") String internalSecret) {
         if (internalSecret == null || internalSecret.isEmpty()) {
             // Fail-fast: thiếu secret thì internal endpoint mở toang — không cho khởi động.
@@ -48,6 +50,7 @@ public class InternalProfileController {
         this.profiles = profiles;
         this.profileManagement = profileManagement;
         this.socialAccounts = socialAccounts;
+        this.payoutAccounts = payoutAccounts;
         this.internalSecret = internalSecret.getBytes(StandardCharsets.UTF_8);
     }
 
@@ -120,6 +123,22 @@ public class InternalProfileController {
         return Map.of(
                 "kocId", profile.getId().toString(),
                 "reputationScore", profile.getReputationScore().toPlainString());
+    }
+
+    /**
+     * payment-service: tài khoản nhận thù lao của KOC để chi PayOS. 404 khi KOC chưa khai.
+     * Không log số tài khoản.
+     */
+    @GetMapping("/koc-profiles/{id}/payout-account")
+    public org.springframework.http.ResponseEntity<Map<String, String>> payoutAccount(
+            @PathVariable UUID id, @RequestHeader(name = "X-Internal-Secret", required = false) String secret) {
+        assertSecret(secret);
+        return payoutAccounts.findByKocId(id)
+                .map(a -> org.springframework.http.ResponseEntity.ok(Map.of(
+                        "bankBin", a.getBankBin(),
+                        "accountNumber", a.getAccountNumber(),
+                        "accountHolderName", a.getAccountHolderName())))
+                .orElseGet(() -> org.springframework.http.ResponseEntity.notFound().build());
     }
 
     /** So sánh không theo thời gian (constant-time) để không dò được secret qua timing. */
