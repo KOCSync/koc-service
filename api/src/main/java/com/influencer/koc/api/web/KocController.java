@@ -31,6 +31,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /** Hồ sơ KOC — contract giữ nguyên; kycStatus aggregate từ kyc-service. */
@@ -101,6 +102,13 @@ public class KocController {
                                       @AuthenticationPrincipal Jwt jwt) {
         KocProfileResponse response = toResponse(getQuery.getById(id));
         return canSeeAvatar(jwt, response.userId()) ? response : response.stripSensitive();
+    }
+
+    @GetMapping("/{id}/code")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MODERATOR')")
+    public Map<String, String> getCode(@PathVariable UUID id) {
+        String code = getQuery.getById(id).getCode();
+        return code == null ? Map.of() : Map.of("code", code);
     }
 
     @DeleteMapping("/{id}")
