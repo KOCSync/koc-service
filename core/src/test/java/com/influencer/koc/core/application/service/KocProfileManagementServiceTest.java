@@ -53,6 +53,8 @@ class KocProfileManagementServiceTest {
 
         KocProfile created = service.create(userId, command());
 
+        assertThat(created.getCode()).matches("KOC[0-9]{6}");
+        assertThat(created.getFullName()).isEqualTo("Linh Trần");
         assertThat(linked[0]).isEqualTo(userId);
         assertThat(linked[1]).isEqualTo(created.getId());
         assertThat(repository.deleted).isNull();
