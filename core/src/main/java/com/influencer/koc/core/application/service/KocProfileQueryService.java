@@ -36,6 +36,11 @@ public class KocProfileQueryService implements GetKocProfileQuery {
     }
 
     @Override
+    public java.util.Optional<String> getCodeById(UUID id) {
+        return kocProfileRepository.findCodeById(id);
+    }
+
+    @Override
     public KocProfile getMine(UUID userId) {
         return kocProfileRepository.findByUserId(userId)
                 .orElseThrow(() -> new KocProfileNotFoundException("Chưa có hồ sơ KOC — tạo trước khi dùng"));

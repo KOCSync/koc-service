@@ -107,8 +107,7 @@ public class KocController {
     @GetMapping("/{id}/code")
     @PreAuthorize("hasAnyRole('ADMIN', 'MODERATOR')")
     public Map<String, String> getCode(@PathVariable UUID id) {
-        String code = getQuery.getById(id).getCode();
-        return code == null ? Map.of() : Map.of("code", code);
+        return getQuery.getCodeById(id).map(code -> Map.of("code", code)).orElseGet(Map::of);
     }
 
     @DeleteMapping("/{id}")

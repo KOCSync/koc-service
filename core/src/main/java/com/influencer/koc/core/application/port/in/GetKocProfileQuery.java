@@ -3,12 +3,15 @@ package com.influencer.koc.core.application.port.in;
 import com.influencer.koc.core.domain.model.KocProfile;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /** Đọc hồ sơ KOC. */
 public interface GetKocProfileQuery {
 
     KocProfile getById(UUID id);
+
+    Optional<String> getCodeById(UUID id);
 
     KocProfile getMine(UUID userId);
 

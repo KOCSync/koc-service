@@ -16,6 +16,10 @@ public interface KocProfileRepositoryPort {
 
     Optional<KocProfile> findById(UUID id);
 
+    default Optional<String> findCodeById(UUID id) {
+        return findById(id).map(KocProfile::getCode);
+    }
+
     Optional<KocProfile> findByUserId(UUID userId);
 
     Optional<KocProfile> findByCode(String code);
