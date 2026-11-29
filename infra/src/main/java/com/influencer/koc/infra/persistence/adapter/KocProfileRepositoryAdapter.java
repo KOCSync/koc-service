@@ -36,17 +36,21 @@ public class KocProfileRepositoryAdapter implements KocProfileRepositoryPort {
     private final KocProfileJpaRepository jpaRepository;
     private final SocialAccountJpaRepository socialAccountJpaRepository;
     private final TaxProfileJpaRepository taxProfileJpaRepository;
+    private final com.influencer.koc.infra.persistence.repository.PayoutAccountJpaRepository payoutAccountJpaRepository;
 
     private final EntityManager entityManager;
 
     public KocProfileRepositoryAdapter(KocProfileJpaRepository jpaRepository,
                                        SocialAccountJpaRepository socialAccountJpaRepository,
                                        TaxProfileJpaRepository taxProfileJpaRepository,
+                                       com.influencer.koc.infra.persistence.repository.PayoutAccountJpaRepository
+                                               payoutAccountJpaRepository,
                                        EntityManager entityManager) {
         this.entityManager = entityManager;
         this.jpaRepository = jpaRepository;
         this.socialAccountJpaRepository = socialAccountJpaRepository;
         this.taxProfileJpaRepository = taxProfileJpaRepository;
+        this.payoutAccountJpaRepository = payoutAccountJpaRepository;
     }
 
     @Override
@@ -111,6 +115,7 @@ public class KocProfileRepositoryAdapter implements KocProfileRepositoryPort {
     public void deleteById(UUID id) {
         socialAccountJpaRepository.deleteByKocId(id);
         taxProfileJpaRepository.deleteByKocId(id);
+        payoutAccountJpaRepository.deleteByKocId(id);
         jpaRepository.deleteById(id);
     }
 

@@ -33,6 +33,9 @@ public enum KocAuditEventType {
     /** Lưu hồ sơ thuế (tạo mới hoặc cập nhật). */
     TAX_PROFILE_SAVED,
 
+    /** Lưu tài khoản ngân hàng nhận thù lao (không ghi số tài khoản). */
+    PAYOUT_ACCOUNT_SAVED,
+
     /** Chống gian lận — reputation_score thay đổi theo kết quả final-verify bài đăng. */
     REPUTATION_UPDATED,
 
