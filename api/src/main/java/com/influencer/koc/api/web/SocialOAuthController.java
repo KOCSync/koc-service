@@ -48,6 +48,13 @@ public class SocialOAuthController {
         return Map.of("url", authUrl);
     }
 
+    @GetMapping("/{id}/posting-authorize-url")
+    @PreAuthorize("hasRole('KOC')")
+    public Map<String, String> postingAuthorizeUrl(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
+        UUID kocId = kocProfileQuery.getMine(TokenRoles.userId(jwt)).getId();
+        return Map.of("url", oauthUseCase.getPostingAuthorizeUrl(kocId, id));
+    }
+
     @GetMapping("/callback")
     public ResponseEntity<Void> callback(@RequestParam(value = "code", required = false) String code,
                                          @RequestParam(value = "state", required = false) String state) {

@@ -45,8 +45,17 @@ public class TikTokOAuthClient implements PlatformApiPort {
 
     @Override
     public String buildAuthUrl(String state, String codeChallenge) {
+        return buildAuthUrl(state, codeChallenge, false);
+    }
+
+    @Override
+    public String buildPostingAuthUrl(String state, String codeChallenge) {
+        return buildAuthUrl(state, codeChallenge, true);
+    }
+
+    private String buildAuthUrl(String state, String codeChallenge, boolean posting) {
         return properties.authUrl() + "?client_key=" + properties.clientKey()
-                + "&scope=user.info.basic,user.info.stats,video.list&response_type=code"
+                + "&scope=user.info.basic,user.info.stats,video.list" + (posting ? ",video.publish" : "") + "&response_type=code"
                 + "&redirect_uri=" + encode(properties.redirectUri()) + "&state=" + state
                 + "&code_challenge=" + codeChallenge + "&code_challenge_method=S256";
     }
@@ -200,30 +209,47 @@ public class TikTokOAuthClient implements PlatformApiPort {
     /** Query Videos proves the ID belongs to the user represented by the access token. */
     @Override
     public PlatformVideoInfo fetchVideoInfo(String accessToken, String videoId) {
-        Map<String, Object> response = restClient.post()
-                .uri("https://open.tiktokapis.com/v2/video/query/?fields=id,title,video_description,hashtag_name_list,view_count,like_count,comment_count,share_count")
-                .header("Authorization", "Bearer " + accessToken).contentType(MediaType.APPLICATION_JSON)
-                .body(Map.of("filters", Map.of("video_ids", List.of(videoId))))
-                .retrieve().body(Map.class);
+        Map<String, Object> response;
+        try {
+            response = restClient.post()
+                    .uri("https://open.tiktokapis.com/v2/video/query/?fields=id,title,video_description,view_count,like_count,comment_count,share_count")
+                    .header("Authorization", "Bearer " + accessToken).contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of("filters", Map.of("video_ids", List.of(videoId))))
+                    .retrieve().body(Map.class);
+        } catch (RestClientResponseException e) {
+            Map<?, ?> payload = null;
+            try { payload = e.getResponseBodyAs(Map.class); } catch (RuntimeException ignored) { }
+            if (payload != null && payload.get("error") instanceof Map<?, ?> error && isScopeError(error.get("code"))) {
+                log.warn("TikTok video query requires additional user authorization");
+                throw new SocialScopeException();
+            }
+            log.warn("TikTok video query failed with HTTP status {}", e.getStatusCode().value());
+            throw new IllegalStateException("TikTok video query request failed");
+        } catch (RestClientException e) {
+            log.warn("TikTok video query request failed");
+            throw new IllegalStateException("TikTok video query request failed");
+        }
         if (response == null) throw new IllegalStateException("TikTok video/query returned no body");
         Map<String, Object> error = response.get("error") instanceof Map<?, ?> value ? cast(value) : null;
-        if (error != null && !isZero(error.get("code"))) {
-            throw new IllegalStateException("TikTok video/query error: " + error);
+        if (error != null && error.get("code") != null && !"ok".equals(error.get("code"))) {
+            if (isScopeError(error.get("code"))) throw new SocialScopeException();
+            log.warn("TikTok video query returned an error");
+            throw new IllegalStateException("TikTok video query request failed");
         }
         Map<String, Object> data = response.get("data") instanceof Map<?, ?> value ? cast(value) : null;
         if (data != null && data.get("videos") instanceof List<?> videos) {
             for (Object item : videos) {
                 Map<String, Object> video = item instanceof Map<?, ?> value ? cast(value) : null;
                 if (video != null && videoId.equals(String.valueOf(video.get("id")))) {
-                    List<String> hashtags = video.get("hashtag_name_list") instanceof List<?> values
-                            ? values.stream().map(Object::toString).toList() : List.of();
+                    String description = text(video, "video_description");
+                    List<String> hashtags = MetaGraphSupport.extractHashtags(description);
                     return new PlatformVideoInfo(videoId, true, text(video, "title"),
-                            text(video, "video_description"), hashtags, toInt(video.get("view_count")),
-                            toInt(video.get("like_count")), toInt(video.get("comment_count")),
-                            toInt(video.get("share_count")));
+                            description, hashtags, checkedMetric(video.get("view_count")),
+                            checkedMetric(video.get("like_count")), checkedMetric(video.get("comment_count")),
+                            checkedMetric(video.get("share_count")));
                 }
             }
-        }
+        } else throw new IllegalStateException("TikTok video query response is incomplete");
         return new PlatformVideoInfo(videoId, false, null, null, List.of(), null, null, null, null);
     }
 
@@ -233,7 +259,14 @@ public class TikTokOAuthClient implements PlatformApiPort {
         return "scope_not_authorized".equals(code) || "scope_permission_missed".equals(code);
     }
     @SuppressWarnings("unchecked") private static Map<String, Object> cast(Map<?, ?> map) { return (Map<String, Object>) map; }
-    private static boolean isZero(Object value) { try { return value == null || Long.parseLong(value.toString()) == 0; } catch (NumberFormatException e) { return false; } }
+    private static Integer checkedMetric(Object value) {
+        if (value == null) return null;
+        Long number = toLong(value);
+        if (number == null || number < 0 || number > Integer.MAX_VALUE) {
+            throw new IllegalStateException("TikTok video metric is outside the supported range");
+        }
+        return number.intValue();
+    }
     private static String encode(String value) { return URLEncoder.encode(value, StandardCharsets.UTF_8); }
     private static Integer toInt(Object value) { if (value == null) return null; try { return value instanceof Number n ? n.intValue() : Integer.parseInt(value.toString()); } catch (NumberFormatException e) { return null; } }
     private static Long toLong(Object value) { if (value == null) return null; try { return value instanceof Number n ? n.longValue() : Long.parseLong(value.toString()); } catch (NumberFormatException e) { return null; } }

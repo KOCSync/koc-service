@@ -11,6 +11,58 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 
 class TikTokOAuthClientTest {
     @Test
+    void asksForPostingPermissionOnlyForExplicitPostingAuthorization() {
+        TikTokOAuthClient client = new TikTokOAuthClient(
+                new SocialOAuthProperties("key", "secret", "https://example.org/callback"));
+        assertThat(client.buildAuthUrl("state", "challenge")).doesNotContain("video.publish");
+        assertThat(client.buildPostingAuthUrl("state", "challenge"))
+                .contains("scope=user.info.basic,user.info.stats,video.list,video.publish");
+    }
+
+    @Test
+    void queriesOwnedVideoAndReadsMetricsFromSuccessfulV2Response() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        TikTokOAuthClient client = new TikTokOAuthClient(
+                new SocialOAuthProperties("key", "secret", "https://example.org/callback"), builder.build());
+        server.expect(requestTo("https://open.tiktokapis.com/v2/video/query/?fields=id,title,video_description,view_count,like_count,comment_count,share_count"))
+                .andExpect(header("Authorization", "Bearer access"))
+                .andExpect(content().json("{\"filters\":{\"video_ids\":[\"7713855924397657364\"]}}"))
+                .andRespond(withSuccess("{\"data\":{\"videos\":[{\"id\":\"7713855924397657364\",\"title\":\"Demo\",\"video_description\":\"Hello #demo\",\"view_count\":123,\"like_count\":7,\"comment_count\":2,\"share_count\":1}]},\"error\":{\"code\":\"ok\"}}", MediaType.APPLICATION_JSON));
+        var video = client.fetchVideoInfo("access", "7713855924397657364");
+        assertThat(video.exists()).isTrue();
+        assertThat(video.viewCount()).isEqualTo(123);
+        assertThat(video.likeCount()).isEqualTo(7);
+        assertThat(video.commentCount()).isEqualTo(2);
+        assertThat(video.shareCount()).isEqualTo(1);
+        assertThat(video.hashtags()).contains("demo");
+        server.verify();
+    }
+
+    @Test
+    void refusesToWrapViewsBeyondSupportedRange() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        TikTokOAuthClient client = new TikTokOAuthClient(
+                new SocialOAuthProperties("key", "secret", "https://example.org/callback"), builder.build());
+        server.expect(requestTo(org.hamcrest.Matchers.containsString("/v2/video/query/")))
+                .andRespond(withSuccess("{\"data\":{\"videos\":[{\"id\":\"1\",\"view_count\":2147483648}]},\"error\":{\"code\":\"ok\"}}", MediaType.APPLICATION_JSON));
+        assertThatThrownBy(() -> client.fetchVideoInfo("access", "1"))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("supported range");
+    }
+
+    @Test
+    void emptyVideoResultIsNotMistakenForApiFailure() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        TikTokOAuthClient client = new TikTokOAuthClient(
+                new SocialOAuthProperties("key", "secret", "https://example.org/callback"), builder.build());
+        server.expect(requestTo(org.hamcrest.Matchers.containsString("/v2/video/query/")))
+                .andRespond(withSuccess("{\"data\":{\"videos\":[]},\"error\":{\"code\":\"ok\"}}", MediaType.APPLICATION_JSON));
+        assertThat(client.fetchVideoInfo("access", "1").exists()).isFalse();
+    }
+
+    @Test
     void exchangesCodeAndFetchesIdentity() {
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();

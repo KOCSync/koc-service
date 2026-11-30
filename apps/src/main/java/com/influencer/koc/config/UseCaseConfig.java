@@ -147,6 +147,16 @@ public class UseCaseConfig {
         return new SocialVideoQueryService(accounts, platformRegistry(apiClients), tokenCipher, clock, platforms);
     }
 
+    @Bean
+    com.influencer.koc.core.application.service.TikTokPostingInfoService tikTokPostingInfoService(
+            SocialAccountRepositoryPort accounts, List<PlatformApiPort> apiClients,
+            com.influencer.koc.core.application.port.out.TikTokPostingPort posting,
+            TokenCipherPort tokenCipher, Clock clock) {
+        return new com.influencer.koc.core.application.service.TikTokPostingInfoService(
+                accounts, platformRegistry(apiClients).get(com.influencer.koc.core.domain.model.PlatformType.TIKTOK),
+                posting, tokenCipher, clock);
+    }
+
     /** Map&lt;PlatformType, adapter&gt; cho dispatch — platform trùng → fail-fast. */
     private static Map<PlatformType, PlatformApiPort> platformRegistry(List<PlatformApiPort> clients) {
         return clients.stream().collect(java.util.stream.Collectors.toUnmodifiableMap(

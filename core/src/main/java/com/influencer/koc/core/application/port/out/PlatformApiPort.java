@@ -19,6 +19,10 @@ public interface PlatformApiPort {
 
     String buildAuthUrl(String state, String codeChallenge);
 
+    default String buildPostingAuthUrl(String state, String codeChallenge) {
+        throw new UnsupportedOperationException("Platform does not support direct posting");
+    }
+
     PlatformToken exchangeCode(String code, String codeVerifier);
 
     PlatformToken refreshAccessToken(String refreshToken);

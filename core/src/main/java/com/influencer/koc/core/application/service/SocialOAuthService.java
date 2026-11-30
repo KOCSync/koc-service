@@ -75,10 +75,22 @@ public class SocialOAuthService implements SocialOAuthUseCase {
 
     @Override
     public String getAuthorizeUrl(UUID kocId, UUID socialAccountId) {
+        return authorizeUrl(kocId, socialAccountId, false);
+    }
+
+    @Override
+    public String getPostingAuthorizeUrl(UUID kocId, UUID socialAccountId) {
+        return authorizeUrl(kocId, socialAccountId, true);
+    }
+
+    private String authorizeUrl(UUID kocId, UUID socialAccountId, boolean posting) {
         SocialAccount account = accounts.findById(socialAccountId)
                 .orElseThrow(() -> new SocialAccountNotFoundException(socialAccountId));
         if (!account.getKocId().equals(kocId)) {
             throw new OperationNotPermittedException("Bạn không sở hữu tài khoản MXH này");
+        }
+        if (posting && account.getPlatform() != PlatformType.TIKTOK) {
+            throw new BadRequestException("Chỉ hỗ trợ đăng TikTok trực tiếp cho tài khoản TikTok");
         }
         requireEnabled(account.getPlatform());
         PlatformApiPort api = platformApis.get(account.getPlatform());
@@ -91,7 +103,7 @@ public class SocialOAuthService implements SocialOAuthUseCase {
         String codeVerifier = generateCodeVerifier();
         String codeChallenge = generateCodeChallenge(codeVerifier);
         stateStore.save(state, kocId, socialAccountId, codeVerifier);
-        return api.buildAuthUrl(state, codeChallenge);
+        return posting ? api.buildPostingAuthUrl(state, codeChallenge) : api.buildAuthUrl(state, codeChallenge);
     }
 
     @Override

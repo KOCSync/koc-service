@@ -10,6 +10,8 @@ public interface SocialOAuthUseCase {
     /** Tạo state → trả URL để KOC redirect sang TikTok login. */
     String getAuthorizeUrl(UUID kocId, UUID socialAccountId);
 
+    String getPostingAuthorizeUrl(UUID kocId, UUID socialAccountId);
+
     /**
      * Xử lý callback từ TikTok: exchange code → fetch user info → tính engagement → lưu.
      * Trả về account đã được cập nhật số liệu OAuth.
