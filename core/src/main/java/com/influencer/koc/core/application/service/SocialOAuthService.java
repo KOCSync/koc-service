@@ -106,6 +106,9 @@ public class SocialOAuthService implements SocialOAuthUseCase {
 
         SocialAccount account = accounts.findById(oauthState.socialAccountId())
                 .orElseThrow(() -> new SocialAccountNotFoundException(oauthState.socialAccountId()));
+        if (!account.getKocId().equals(oauthState.kocId())) {
+            throw new OperationNotPermittedException("Tài khoản không thuộc KOC trong state");
+        }
         PlatformApiPort api = platformApis.get(account.getPlatform());
         if (api == null) {
             throw new BadRequestException(
@@ -122,6 +125,11 @@ public class SocialOAuthService implements SocialOAuthUseCase {
                 token = api.exchangeForLongLivedToken(token.accessToken());
             }
             userInfo = api.fetchUserInfo(token.accessToken());
+            if (account.getPlatform() == PlatformType.TIKTOK
+                    && (token.openId() == null || token.openId().isBlank()
+                    || !token.openId().equals(userInfo.openId()))) {
+                throw new IllegalStateException("TikTok account identity mismatch");
+            }
         } catch (RuntimeException e) {
             // Lỗi gọi platform API — ghi audit rồi ném lại để API layer dịch response.
             auditLog.append(KocAuditLog.append(account.getKocId(),
@@ -141,6 +149,10 @@ public class SocialOAuthService implements SocialOAuthUseCase {
                 userInfo.followerCount(),
                 userInfo.engagementRate(),
                 clock.instant());
+        if (account.getPlatform() == PlatformType.TIKTOK) {
+            account.setPlatformIdentity(token.openId(), userInfo.unionId(),
+                    userInfo.avatarUrl(), userInfo.displayName());
+        }
 
         // Lưu token MÃ HÓA để scheduler re-verify định kỳ (fix A4).
         Instant now = clock.instant();

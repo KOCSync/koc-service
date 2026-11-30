@@ -38,11 +38,18 @@ public interface PlatformApiPort {
     PlatformVideoInfo fetchVideoInfo(String accessToken, String videoId);
 
     /** Token trả về từ token endpoint — refreshToken/expiresInSeconds có thể null. */
-    record PlatformToken(String accessToken, String refreshToken, Long expiresInSeconds) {
+    record PlatformToken(String accessToken, String refreshToken, Long expiresInSeconds, String openId) {
+        public PlatformToken(String accessToken, String refreshToken, Long expiresInSeconds) {
+            this(accessToken, refreshToken, expiresInSeconds, null);
+        }
     }
 
     /** followerCount/likesCount null khi platform không trả (Facebook User Token). */
-    record PlatformUserInfo(String displayName, Integer followerCount, Long likesCount) {
+    record PlatformUserInfo(String displayName, Integer followerCount, Long likesCount,
+                            String openId, String unionId, String avatarUrl) {
+        public PlatformUserInfo(String displayName, Integer followerCount, Long likesCount) {
+            this(displayName, followerCount, likesCount, null, null, null);
+        }
 
         public BigDecimal engagementRate() {
             if (followerCount == null || followerCount == 0 || likesCount == null) {

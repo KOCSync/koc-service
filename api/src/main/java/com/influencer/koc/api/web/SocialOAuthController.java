@@ -52,10 +52,10 @@ public class SocialOAuthController {
     public ResponseEntity<Void> callback(@RequestParam(value = "code", required = false) String code,
                                          @RequestParam(value = "state", required = false) String state) {
 
-        if (state == null || state.isBlank()) {
-            throw new BadRequestException("Thiếu state");
-        }
         try {
+            if (state == null || state.isBlank()) {
+                throw new BadRequestException("Thiếu state");
+            }
             SocialAccount account = oauthUseCase.handleCallback(code, state);
             String platformName = switch (account.getPlatform()) {
                 case TIKTOK -> "TikTok";
@@ -74,7 +74,7 @@ public class SocialOAuthController {
         } catch (Exception e) {
             String redirect = frontendUrl + "/koc/onboarding"
                     + "?oauth_status=error"
-                    + "&message=" + (e.getMessage() == null ? "Lỗi xử lý OAuth" : e.getMessage());
+                    + "&message=Khong%20the%20xac%20minh%20tai%20khoan.%20Vui%20long%20thu%20lai.";
             return ResponseEntity.status(HttpStatus.FOUND)
                     .location(URI.create(redirect))
                     .build();

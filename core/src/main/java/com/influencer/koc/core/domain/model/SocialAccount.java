@@ -44,6 +44,10 @@ public class SocialAccount {
     private String oauthTokenEncrypted;
     private String oauthRefreshEncrypted;
     private Instant oauthTokenExpiresAt;
+    private String openId;
+    private String unionId;
+    private String avatarUrl;
+    private String displayName;
     private final Instant createdAt;
     private Instant updatedAt;
 
@@ -145,6 +149,18 @@ public class SocialAccount {
         this.oauthTokenExpiresAt = expiresAt;
         this.updatedAt = now;
     }
+
+    public void setPlatformIdentity(String openId, String unionId, String avatarUrl, String displayName) {
+        this.openId = openId;
+        this.unionId = unionId;
+        this.avatarUrl = avatarUrl;
+        this.displayName = displayName;
+    }
+
+    public String getOpenId() { return openId; }
+    public String getUnionId() { return unionId; }
+    public String getAvatarUrl() { return avatarUrl; }
+    public String getDisplayName() { return displayName; }
 
     public UUID getId() {
         return id;

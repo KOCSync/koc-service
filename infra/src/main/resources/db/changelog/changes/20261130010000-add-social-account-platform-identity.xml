@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="20261130010000-add-social-account-platform-identity" author="codex">
+        <preConditions onFail="HALT">
+            <not><columnExists tableName="social_accounts" columnName="open_id"/></not>
+            <not><columnExists tableName="social_accounts" columnName="union_id"/></not>
+            <not><columnExists tableName="social_accounts" columnName="avatar_url"/></not>
+            <not><columnExists tableName="social_accounts" columnName="display_name"/></not>
+        </preConditions>
+        <addColumn tableName="social_accounts">
+            <column name="open_id" type="varchar(255)"/>
+            <column name="union_id" type="varchar(255)"/>
+            <column name="avatar_url" type="text"/>
+            <column name="display_name" type="varchar(255)"/>
+        </addColumn>
+        <rollback>
+            <dropColumn tableName="social_accounts" columnName="open_id"/>
+            <dropColumn tableName="social_accounts" columnName="union_id"/>
+            <dropColumn tableName="social_accounts" columnName="avatar_url"/>
+            <dropColumn tableName="social_accounts" columnName="display_name"/>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

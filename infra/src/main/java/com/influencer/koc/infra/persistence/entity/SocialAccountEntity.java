@@ -73,6 +73,15 @@ public class SocialAccountEntity {
     @Column(name = "oauth_token_expires_at")
     private LocalDateTime oauthTokenExpiresAt;
 
+    @Column(name = "open_id")
+    private String openId;
+    @Column(name = "union_id")
+    private String unionId;
+    @Column(name = "avatar_url", columnDefinition = "text")
+    private String avatarUrl;
+    @Column(name = "display_name")
+    private String displayName;
+
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
@@ -95,6 +104,10 @@ public class SocialAccountEntity {
         entity.oauthTokenEncrypted = account.getOauthTokenEncrypted();
         entity.oauthRefreshEncrypted = account.getOauthRefreshEncrypted();
         entity.oauthTokenExpiresAt = toLocal(account.getOauthTokenExpiresAt());
+        entity.openId = account.getOpenId();
+        entity.unionId = account.getUnionId();
+        entity.avatarUrl = account.getAvatarUrl();
+        entity.displayName = account.getDisplayName();
         entity.createdAt = toLocal(account.getCreatedAt());
         entity.updatedAt = toLocal(account.getUpdatedAt());
         return entity;
@@ -110,16 +123,22 @@ public class SocialAccountEntity {
         this.oauthTokenEncrypted = account.getOauthTokenEncrypted();
         this.oauthRefreshEncrypted = account.getOauthRefreshEncrypted();
         this.oauthTokenExpiresAt = toLocal(account.getOauthTokenExpiresAt());
+        this.openId = account.getOpenId();
+        this.unionId = account.getUnionId();
+        this.avatarUrl = account.getAvatarUrl();
+        this.displayName = account.getDisplayName();
         this.updatedAt = toLocal(account.getUpdatedAt());
     }
 
     public SocialAccount toDomain() {
-        return SocialAccount.restore(id, kocId, platform, handle, followersCount, engagementRate,
+        SocialAccount account = SocialAccount.restore(id, kocId, platform, handle, followersCount, engagementRate,
                 source,
                 verifiedAt == null ? null : verifiedAt.toInstant(ZoneOffset.UTC),
                 oauthTokenEncrypted, oauthRefreshEncrypted,
                 oauthTokenExpiresAt == null ? null : oauthTokenExpiresAt.toInstant(ZoneOffset.UTC),
                 createdAt.toInstant(ZoneOffset.UTC), updatedAt.toInstant(ZoneOffset.UTC));
+        account.setPlatformIdentity(openId, unionId, avatarUrl, displayName);
+        return account;
     }
 
     private static LocalDateTime toLocal(java.time.Instant instant) {

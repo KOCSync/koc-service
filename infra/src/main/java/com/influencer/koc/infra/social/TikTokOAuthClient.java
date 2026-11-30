@@ -3,11 +3,15 @@ package com.influencer.koc.infra.social;
 import com.influencer.koc.core.application.port.out.PlatformApiPort;
 import com.influencer.koc.core.domain.model.PlatformType;
 import org.springframework.http.MediaType;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -16,15 +20,22 @@ import java.util.Map;
 
 @Component
 public class TikTokOAuthClient implements PlatformApiPort {
+    private static final Logger log = LoggerFactory.getLogger(TikTokOAuthClient.class);
     private final SocialOAuthProperties properties;
     private final RestClient restClient;
 
+    @Autowired
     public TikTokOAuthClient(SocialOAuthProperties properties) {
         this.properties = properties;
         var factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(5000);
         factory.setReadTimeout(10000);
         this.restClient = RestClient.builder().requestFactory(factory).build();
+    }
+
+    TikTokOAuthClient(SocialOAuthProperties properties, RestClient restClient) {
+        this.properties = properties;
+        this.restClient = restClient;
     }
 
     @Override public PlatformType platform() { return PlatformType.TIKTOK; }
@@ -43,7 +54,13 @@ public class TikTokOAuthClient implements PlatformApiPort {
         body.add("client_key", properties.clientKey()); body.add("client_secret", properties.clientSecret());
         body.add("code", code); body.add("grant_type", "authorization_code");
         body.add("redirect_uri", properties.redirectUri()); body.add("code_verifier", codeVerifier);
-        return requestToken(body);
+        PlatformToken token = requestToken(body);
+        if (token.refreshToken() == null || token.expiresInSeconds() == null || token.expiresInSeconds() <= 0
+                || token.openId() == null || token.openId().isBlank()) {
+            log.warn("TikTok OAuth token response is missing required fields");
+            throw new IllegalStateException("TikTok token response is incomplete");
+        }
+        return token;
     }
 
     @Override
@@ -55,25 +72,43 @@ public class TikTokOAuthClient implements PlatformApiPort {
     }
 
     private PlatformToken requestToken(MultiValueMap<String, String> body) {
-        Map<String, Object> response = restClient.post().uri(properties.tokenUrl())
-                .contentType(MediaType.APPLICATION_FORM_URLENCODED).body(body).retrieve().body(Map.class);
+        Map<String, Object> response;
+        try {
+            response = restClient.post().uri(properties.tokenUrl())
+                    .contentType(MediaType.APPLICATION_FORM_URLENCODED).body(body).retrieve().body(Map.class);
+        } catch (RestClientException e) {
+            log.warn("TikTok OAuth token request failed");
+            throw new IllegalStateException("TikTok token request failed");
+        }
         if (response == null || !(response.get("access_token") instanceof String token) || token.isBlank()) {
+            log.warn("TikTok OAuth token response was unsuccessful");
             throw new IllegalStateException("TikTok did not return an access token");
         }
         String refresh = response.get("refresh_token") instanceof String value && !value.isBlank() ? value : null;
-        return new PlatformToken(token, refresh, toLong(response.get("expires_in")));
+        return new PlatformToken(token, refresh, toLong(response.get("expires_in")), text(response, "open_id"));
     }
 
     @Override
     public PlatformUserInfo fetchUserInfo(String accessToken) {
-        Map<String, Object> response = restClient.get()
-                .uri(properties.userInfoUrl() + "?fields=display_name,follower_count,likes_count")
-                .header("Authorization", "Bearer " + accessToken).retrieve().body(Map.class);
+        Map<String, Object> response;
+        try {
+            response = restClient.get()
+                    .uri(properties.userInfoUrl() + "?fields=open_id,union_id,avatar_url,display_name,follower_count,likes_count")
+                    .header("Authorization", "Bearer " + accessToken).retrieve().body(Map.class);
+        } catch (RestClientException e) {
+            log.warn("TikTok user info request failed");
+            throw new IllegalStateException("TikTok user info request failed");
+        }
+        Map<String, Object> error = response != null && response.get("error") instanceof Map<?, ?> value ? cast(value) : null;
+        if (error != null && error.get("code") != null && !"ok".equals(error.get("code"))) {
+            log.warn("TikTok user info response was unsuccessful");
+            throw new IllegalStateException("TikTok user info request failed");
+        }
         Map<String, Object> data = response != null && response.get("data") instanceof Map<?, ?> value ? cast(value) : null;
         Map<String, Object> user = data != null && data.get("user") instanceof Map<?, ?> value ? cast(value) : null;
         if (user == null) throw new IllegalStateException("TikTok response is missing data.user");
         return new PlatformUserInfo(text(user, "display_name"), toInt(user.get("follower_count")),
-                toLong(user.get("likes_count")));
+                toLong(user.get("likes_count")), text(user, "open_id"), text(user, "union_id"), text(user, "avatar_url"));
     }
 
     /** Query Videos proves the ID belongs to the user represented by the access token. */
