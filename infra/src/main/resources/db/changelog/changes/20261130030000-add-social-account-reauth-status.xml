@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="20261130030000-add-social-account-reauth-status" author="codex">
+        <preConditions onFail="HALT">
+            <not><columnExists tableName="social_accounts" columnName="needs_reauth"/></not>
+        </preConditions>
+        <addColumn tableName="social_accounts">
+            <column name="needs_reauth" type="boolean" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+        <rollback><dropColumn tableName="social_accounts" columnName="needs_reauth"/></rollback>
+    </changeSet>
+</databaseChangeLog>

@@ -55,6 +55,12 @@ public class SocialAccountRepositoryAdapter implements SocialAccountRepositoryPo
     }
 
     @Override
+    @Transactional
+    public boolean markNeedsReauthIfRefreshMatches(UUID id, String refreshEncrypted) {
+        return jpaRepository.markNeedsReauthIfRefreshMatches(id, refreshEncrypted) > 0;
+    }
+
+    @Override
     public List<SocialAccount> findByKocId(UUID kocId) {
         return jpaRepository.findByKocId(kocId).stream().map(SocialAccountEntity::toDomain).toList();
     }

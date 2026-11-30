@@ -127,7 +127,8 @@ public class SocialOAuthService implements SocialOAuthUseCase {
             userInfo = api.fetchUserInfo(token.accessToken());
             if (account.getPlatform() == PlatformType.TIKTOK
                     && (token.openId() == null || token.openId().isBlank()
-                    || !token.openId().equals(userInfo.openId()))) {
+                    || !token.openId().equals(userInfo.openId())
+                    || (account.getOpenId() != null && !account.getOpenId().equals(token.openId())))) {
                 throw new IllegalStateException("TikTok account identity mismatch");
             }
         } catch (RuntimeException e) {
@@ -152,6 +153,8 @@ public class SocialOAuthService implements SocialOAuthUseCase {
         if (account.getPlatform() == PlatformType.TIKTOK) {
             account.setPlatformIdentity(token.openId(), userInfo.unionId(),
                     userInfo.avatarUrl(), userInfo.displayName());
+            account.setPlatformStats(userInfo.followingCount(), userInfo.likesCount(), userInfo.videoCount(), clock.instant());
+            account.setNeedsReauth(false);
         }
 
         // Lưu token MÃ HÓA để scheduler re-verify định kỳ (fix A4).

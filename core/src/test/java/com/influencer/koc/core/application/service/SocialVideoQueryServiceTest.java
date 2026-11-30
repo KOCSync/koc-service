@@ -200,6 +200,12 @@ class SocialVideoQueryServiceTest {
         final Map<UUID, SocialAccount> rows = new HashMap<>();
 
         @Override public SocialAccount save(SocialAccount account) { rows.put(account.getId(), account); return account; }
+        @Override public boolean markNeedsReauthIfRefreshMatches(UUID id, String token) {
+            SocialAccount account = rows.get(id);
+            if (account == null || !java.util.Objects.equals(account.getOauthRefreshEncrypted(), token)) return false;
+            account.setNeedsReauth(true);
+            return true;
+        }
         @Override public Optional<SocialAccount> findById(UUID id) { return Optional.ofNullable(rows.get(id)); }
         @Override public List<SocialAccount> findByKocId(UUID kocId) {
             return rows.values().stream().filter(a -> kocId.equals(a.getKocId())).toList();

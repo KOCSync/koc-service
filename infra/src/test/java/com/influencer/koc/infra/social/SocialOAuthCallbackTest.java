@@ -33,7 +33,7 @@ class SocialOAuthCallbackTest {
         when(states.consume("state")).thenReturn(new OAuthStateStorePort.OAuthState(kocId, account.getId(), "verifier"));
         when(accounts.findById(account.getId())).thenReturn(Optional.of(account));
         when(api.exchangeCode("code", "verifier")).thenReturn(new PlatformApiPort.PlatformToken("access", "refresh", 3600L, "open"));
-        when(api.fetchUserInfo("access")).thenReturn(new PlatformApiPort.PlatformUserInfo("Creator", 12, 30L, infoOpenId, "union", "avatar"));
+        when(api.fetchUserInfo("access")).thenReturn(new PlatformApiPort.PlatformUserInfo("Creator", 12, 30L, infoOpenId, "union", "avatar", 4L, 7L));
         when(cipher.encrypt(anyString())).thenAnswer(invocation -> "encrypted-" + invocation.getArgument(0));
         when(accounts.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
     }
@@ -50,7 +50,47 @@ class SocialOAuthCallbackTest {
         assertThat(saved.getOauthTokenEncrypted()).isEqualTo("encrypted-access");
         assertThat(saved.getOauthRefreshEncrypted()).isEqualTo("encrypted-refresh");
         assertThat(saved.getOauthTokenExpiresAt()).isEqualTo(now.plusSeconds(3600));
+        assertThat(saved.getFollowingCount()).isEqualTo(4);
+        assertThat(saved.getLikesCount()).isEqualTo(30);
+        assertThat(saved.getVideoCount()).isEqualTo(7);
+        assertThat(saved.getStatsFetchedAt()).isEqualTo(now);
         verify(accounts).save(account);
+    }
+
+    @Test
+    void reauthorizationOverwritesTokensForSameIdentity() {
+        account.setPlatformIdentity("open", null, null, null);
+        account.setNeedsReauth(true);
+        account.storeOAuthTokens("old-access", "old-refresh", now, now);
+        setup("open");
+        service.handleCallback("code", "state");
+        assertThat(account.getOauthTokenEncrypted()).isEqualTo("encrypted-access");
+        assertThat(account.getOauthRefreshEncrypted()).isEqualTo("encrypted-refresh");
+        assertThat(account.isNeedsReauth()).isFalse();
+        verify(accounts).save(account);
+    }
+
+    @Test
+    void reauthorizationRejectsDifferentAccountAndPreservesOldTokens() {
+        account.setPlatformIdentity("original", null, null, null);
+        account.storeOAuthTokens("old-access", "old-refresh", now, now);
+        setup("open");
+        assertThatThrownBy(() -> service.handleCallback("code", "state")).isInstanceOf(IllegalStateException.class);
+        assertThat(account.getOauthTokenEncrypted()).isEqualTo("old-access");
+        verify(accounts, never()).save(any());
+    }
+
+    @Test
+    void scopeFailureDoesNotOverwriteExistingStatisticsOrTokens() {
+        account.setPlatformStats(2L, 3L, 4L, now.minusSeconds(30));
+        account.storeOAuthTokens("old-access", "old-refresh", now, now);
+        setup("open");
+        when(api.fetchUserInfo("access")).thenThrow(new com.influencer.koc.core.domain.exception.SocialScopeException());
+        assertThatThrownBy(() -> service.handleCallback("code", "state"))
+                .isInstanceOf(com.influencer.koc.core.domain.exception.SocialScopeException.class);
+        assertThat(account.getLikesCount()).isEqualTo(3);
+        assertThat(account.getOauthTokenEncrypted()).isEqualTo("old-access");
+        verify(accounts, never()).save(any());
     }
 
     @Test

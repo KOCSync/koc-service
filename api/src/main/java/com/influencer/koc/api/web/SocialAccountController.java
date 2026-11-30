@@ -38,15 +38,18 @@ public class SocialAccountController {
     private final GetSocialAccountQuery getQuery;
     private final GetKocProfileQuery kocProfileQuery;
     private final ReverifyUseCase reverifyUseCase;
+    private final com.influencer.koc.core.application.port.in.GetSocialVideoQuery videoQuery;
 
     public SocialAccountController(ManageSocialAccountUseCase manageUseCase,
                                    GetSocialAccountQuery getQuery,
                                    GetKocProfileQuery kocProfileQuery,
-                                   ReverifyUseCase reverifyUseCase) {
+                                   ReverifyUseCase reverifyUseCase,
+                                   com.influencer.koc.core.application.port.in.GetSocialVideoQuery videoQuery) {
         this.manageUseCase = manageUseCase;
         this.getQuery = getQuery;
         this.kocProfileQuery = kocProfileQuery;
         this.reverifyUseCase = reverifyUseCase;
+        this.videoQuery = videoQuery;
     }
 
     /**
@@ -118,6 +121,14 @@ public class SocialAccountController {
     @PreAuthorize("hasRole('ADMIN')")
     public SocialAccountResponse reverify(@PathVariable UUID id) {
         return SocialAccountResponse.of(reverifyUseCase.reverify(id));
+    }
+
+    @GetMapping("/{id}/tiktok/videos")
+    @PreAuthorize("hasRole('KOC')")
+    public com.influencer.koc.core.application.port.out.PlatformApiPort.VideoPage listTikTokVideos(
+            @PathVariable UUID id, @RequestParam(required = false) Long cursor,
+            @RequestParam(defaultValue = "20") int maxCount, @AuthenticationPrincipal Jwt jwt) {
+        return videoQuery.listTikTokVideos(resolveMine(jwt), id, cursor, maxCount);
     }
 
     /** Hồ sơ KOC của caller — không có thì 404 "Chưa có hồ sơ KOC — tạo trước khi dùng". */

@@ -115,4 +115,44 @@ public class SocialVideoQueryService implements GetSocialVideoQuery {
         return new VideoInfo(kocId, platform == null ? null : platform.name(), videoId, false, false,
                 null, null, List.of(), reason, null, null, null, null);
     }
+
+    @Override
+    public PlatformApiPort.VideoPage listTikTokVideos(UUID kocId, UUID accountId, Long cursor, int maxCount) {
+        if (maxCount < 1 || maxCount > 20 || (cursor != null && cursor < 0)) {
+            throw new BadRequestException("maxCount phải từ 1 đến 20 và cursor không âm");
+        }
+        SocialAccount account = accounts.findById(accountId)
+                .orElseThrow(() -> new com.influencer.koc.core.domain.exception.SocialAccountNotFoundException(accountId));
+        if (!account.getKocId().equals(kocId)) {
+            throw new com.influencer.koc.core.domain.exception.OperationNotPermittedException("Bạn không sở hữu tài khoản này");
+        }
+        if (account.getPlatform() != PlatformType.TIKTOK || account.getOauthTokenEncrypted() == null) {
+            throw new BadRequestException("Vui lòng xác thực tài khoản TikTok trước");
+        }
+        PlatformApiPort api = platformApis.get(PlatformType.TIKTOK);
+        Instant now = clock.instant();
+        String accessToken = tokenCipher.decrypt(account.getOauthTokenEncrypted());
+        if (account.getOauthTokenExpiresAt() == null || !account.getOauthTokenExpiresAt().isAfter(now)) {
+            if (account.getOauthRefreshEncrypted() == null) {
+                accounts.markNeedsReauthIfRefreshMatches(account.getId(), null);
+                throw new com.influencer.koc.core.domain.exception.SocialReauthorizationException();
+            }
+            PlatformApiPort.PlatformToken refreshed;
+            try {
+                refreshed = api.refreshAccessToken(tokenCipher.decrypt(account.getOauthRefreshEncrypted()));
+            } catch (com.influencer.koc.core.domain.exception.SocialReauthorizationException e) {
+                accounts.markNeedsReauthIfRefreshMatches(account.getId(), account.getOauthRefreshEncrypted());
+                throw e;
+            }
+            if (refreshed.openId() != null && account.getOpenId() != null && !account.getOpenId().equals(refreshed.openId())) {
+                throw new IllegalStateException("TikTok account identity mismatch");
+            }
+            account.storeOAuthTokens(tokenCipher.encrypt(refreshed.accessToken()),
+                    refreshed.refreshToken() == null ? null : tokenCipher.encrypt(refreshed.refreshToken()),
+                    refreshed.expiresInSeconds() == null ? null : now.plusSeconds(refreshed.expiresInSeconds()), now);
+            accounts.save(account);
+            accessToken = refreshed.accessToken();
+        }
+        return api.listVideos(accessToken, cursor, maxCount);
+    }
 }

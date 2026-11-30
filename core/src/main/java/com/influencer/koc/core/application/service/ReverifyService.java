@@ -85,11 +85,20 @@ public class ReverifyService implements ReverifyUseCase {
         boolean expired = expiresAt == null || !expiresAt.isAfter(now);
         if (expired) {
             if (account.getOauthRefreshEncrypted() == null) {
+                if (account.getPlatform() == PlatformType.TIKTOK) {
+                    accounts.markNeedsReauthIfRefreshMatches(account.getId(), null);
+                    throw new com.influencer.koc.core.domain.exception.SocialReauthorizationException();
+                }
                 throw new BadRequestException("Token OAuth đã hết hạn và không có refresh token — cần Connect "
                         + account.getPlatform() + " lại");
             }
-            PlatformApiPort.PlatformToken refreshed =
-                    api.refreshAccessToken(tokenCipher.decrypt(account.getOauthRefreshEncrypted()));
+            PlatformApiPort.PlatformToken refreshed;
+            try {
+                refreshed = api.refreshAccessToken(tokenCipher.decrypt(account.getOauthRefreshEncrypted()));
+            } catch (com.influencer.koc.core.domain.exception.SocialReauthorizationException e) {
+                accounts.markNeedsReauthIfRefreshMatches(account.getId(), account.getOauthRefreshEncrypted());
+                throw e;
+            }
             account.storeOAuthTokens(
                     tokenCipher.encrypt(refreshed.accessToken()),
                     refreshed.refreshToken() == null ? null : tokenCipher.encrypt(refreshed.refreshToken()),
@@ -101,6 +110,10 @@ public class ReverifyService implements ReverifyUseCase {
         PlatformApiPort.PlatformUserInfo userInfo;
         try {
             userInfo = api.fetchUserInfo(accessToken);
+            if (account.getPlatform() == PlatformType.TIKTOK && account.getOpenId() != null
+                    && !account.getOpenId().equals(userInfo.openId())) {
+                throw new IllegalStateException("TikTok account identity mismatch");
+            }
         } catch (RuntimeException e) {
             auditLog.append(KocAuditLog.append(account.getKocId(),
                     KocAuditLog.ENTITY_SOCIAL_ACCOUNT, account.getId(),
@@ -115,6 +128,9 @@ public class ReverifyService implements ReverifyUseCase {
                 userInfo.followerCount(),
                 userInfo.engagementRate(),
                 clock.instant());
+        if (account.getPlatform() == PlatformType.TIKTOK) {
+            account.setPlatformStats(userInfo.followingCount(), userInfo.likesCount(), userInfo.videoCount(), clock.instant());
+        }
         SocialAccount saved = accounts.save(account);
         auditLog.append(KocAuditLog.append(account.getKocId(),
                 KocAuditLog.ENTITY_SOCIAL_ACCOUNT, account.getId(),
@@ -132,6 +148,7 @@ public class ReverifyService implements ReverifyUseCase {
         int updated = 0;
         List<String> errors = new ArrayList<>();
         for (SocialAccount target : targets) {
+            if (target.isNeedsReauth()) continue;
             try {
                 reverify(target.getId());
                 updated++;

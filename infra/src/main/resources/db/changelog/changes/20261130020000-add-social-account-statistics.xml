@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="20261130020000-add-social-account-statistics" author="codex">
+        <preConditions onFail="HALT">
+            <not><columnExists tableName="social_accounts" columnName="following_count"/></not>
+            <not><columnExists tableName="social_accounts" columnName="likes_count"/></not>
+            <not><columnExists tableName="social_accounts" columnName="video_count"/></not>
+            <not><columnExists tableName="social_accounts" columnName="stats_fetched_at"/></not>
+        </preConditions>
+        <addColumn tableName="social_accounts">
+            <column name="following_count" type="bigint"/>
+            <column name="likes_count" type="bigint"/>
+            <column name="video_count" type="bigint"/>
+            <column name="stats_fetched_at" type="timestamp with time zone"/>
+        </addColumn>
+        <rollback>
+            <dropColumn tableName="social_accounts" columnName="following_count"/>
+            <dropColumn tableName="social_accounts" columnName="likes_count"/>
+            <dropColumn tableName="social_accounts" columnName="video_count"/>
+            <dropColumn tableName="social_accounts" columnName="stats_fetched_at"/>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

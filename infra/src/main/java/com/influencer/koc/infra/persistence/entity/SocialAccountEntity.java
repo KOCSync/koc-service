@@ -81,6 +81,16 @@ public class SocialAccountEntity {
     private String avatarUrl;
     @Column(name = "display_name")
     private String displayName;
+    @Column(name = "following_count")
+    private Long followingCount;
+    @Column(name = "likes_count")
+    private Long likesCount;
+    @Column(name = "video_count")
+    private Long videoCount;
+    @Column(name = "stats_fetched_at")
+    private LocalDateTime statsFetchedAt;
+    @Column(name = "needs_reauth", nullable = false)
+    private boolean needsReauth;
 
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
@@ -108,6 +118,11 @@ public class SocialAccountEntity {
         entity.unionId = account.getUnionId();
         entity.avatarUrl = account.getAvatarUrl();
         entity.displayName = account.getDisplayName();
+        entity.followingCount = account.getFollowingCount();
+        entity.likesCount = account.getLikesCount();
+        entity.videoCount = account.getVideoCount();
+        entity.statsFetchedAt = toLocal(account.getStatsFetchedAt());
+        entity.needsReauth = account.isNeedsReauth();
         entity.createdAt = toLocal(account.getCreatedAt());
         entity.updatedAt = toLocal(account.getUpdatedAt());
         return entity;
@@ -127,6 +142,11 @@ public class SocialAccountEntity {
         this.unionId = account.getUnionId();
         this.avatarUrl = account.getAvatarUrl();
         this.displayName = account.getDisplayName();
+        this.followingCount = account.getFollowingCount();
+        this.likesCount = account.getLikesCount();
+        this.videoCount = account.getVideoCount();
+        this.statsFetchedAt = toLocal(account.getStatsFetchedAt());
+        this.needsReauth = account.isNeedsReauth();
         this.updatedAt = toLocal(account.getUpdatedAt());
     }
 
@@ -138,6 +158,9 @@ public class SocialAccountEntity {
                 oauthTokenExpiresAt == null ? null : oauthTokenExpiresAt.toInstant(ZoneOffset.UTC),
                 createdAt.toInstant(ZoneOffset.UTC), updatedAt.toInstant(ZoneOffset.UTC));
         account.setPlatformIdentity(openId, unionId, avatarUrl, displayName);
+        account.setPlatformStats(followingCount, likesCount, videoCount,
+                statsFetchedAt == null ? null : statsFetchedAt.toInstant(ZoneOffset.UTC));
+        account.setNeedsReauth(needsReauth);
         return account;
     }
 

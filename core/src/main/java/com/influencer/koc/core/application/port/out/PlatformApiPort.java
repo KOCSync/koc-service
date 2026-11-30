@@ -37,6 +37,14 @@ public interface PlatformApiPort {
 
     PlatformVideoInfo fetchVideoInfo(String accessToken, String videoId);
 
+    default VideoPage listVideos(String accessToken, Long cursor, int maxCount) {
+        throw new UnsupportedOperationException("Platform does not support video listing");
+    }
+
+    record VideoPage(List<VideoItem> videos, Long cursor, boolean hasMore) { }
+    record VideoItem(String id, String title, Long createTime, Long duration, String embedLink,
+                     Long likeCount, Long commentCount, Long shareCount, Long viewCount) { }
+
     /** Token trả về từ token endpoint — refreshToken/expiresInSeconds có thể null. */
     record PlatformToken(String accessToken, String refreshToken, Long expiresInSeconds, String openId) {
         public PlatformToken(String accessToken, String refreshToken, Long expiresInSeconds) {
@@ -46,9 +54,14 @@ public interface PlatformApiPort {
 
     /** followerCount/likesCount null khi platform không trả (Facebook User Token). */
     record PlatformUserInfo(String displayName, Integer followerCount, Long likesCount,
-                            String openId, String unionId, String avatarUrl) {
+                            String openId, String unionId, String avatarUrl,
+                            Long followingCount, Long videoCount) {
+        public PlatformUserInfo(String displayName, Integer followerCount, Long likesCount,
+                                String openId, String unionId, String avatarUrl) {
+            this(displayName, followerCount, likesCount, openId, unionId, avatarUrl, null, null);
+        }
         public PlatformUserInfo(String displayName, Integer followerCount, Long likesCount) {
-            this(displayName, followerCount, likesCount, null, null, null);
+            this(displayName, followerCount, likesCount, null, null, null, null, null);
         }
 
         public BigDecimal engagementRate() {

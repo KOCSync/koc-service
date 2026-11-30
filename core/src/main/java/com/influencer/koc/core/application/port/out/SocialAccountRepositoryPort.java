@@ -14,6 +14,8 @@ public interface SocialAccountRepositoryPort {
 
     SocialAccount save(SocialAccount account);
 
+    boolean markNeedsReauthIfRefreshMatches(UUID id, String refreshEncrypted);
+
     Optional<SocialAccount> findById(UUID id);
 
     List<SocialAccount> findByKocId(UUID kocId);

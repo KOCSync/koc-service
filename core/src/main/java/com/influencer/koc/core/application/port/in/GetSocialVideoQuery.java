@@ -29,4 +29,7 @@ public interface GetSocialVideoQuery {
     }
 
     VideoInfo getVideo(UUID kocId, PlatformType platform, String videoId);
+
+    com.influencer.koc.core.application.port.out.PlatformApiPort.VideoPage listTikTokVideos(
+            UUID kocId, UUID accountId, Long cursor, int maxCount);
 }

@@ -31,10 +31,9 @@ public class ReverifyScheduler {
             if (result.total() > 0) {
                 log.info("Re-verify OAuth: {}/{} tài khoản cập nhật, {} lỗi",
                         result.updated(), result.total(), result.errors().size());
-                result.errors().forEach(e -> log.warn("Re-verify lỗi: {}", e));
             }
         } catch (Exception e) {
-            log.error("Re-verify OAuth thất bại", e);
+            log.error("Re-verify OAuth thất bại");
         }
     }
 }

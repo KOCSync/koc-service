@@ -2,6 +2,8 @@ package com.influencer.koc.infra.social;
 
 import com.influencer.koc.core.application.port.out.PlatformApiPort;
 import com.influencer.koc.core.domain.model.PlatformType;
+import com.influencer.koc.core.domain.exception.SocialScopeException;
+import com.influencer.koc.core.domain.exception.SocialReauthorizationException;
 import org.springframework.http.MediaType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -10,6 +12,7 @@ import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -68,7 +71,12 @@ public class TikTokOAuthClient implements PlatformApiPort {
         MultiValueMap<String, String> body = new LinkedMultiValueMap<>();
         body.add("client_key", properties.clientKey()); body.add("client_secret", properties.clientSecret());
         body.add("grant_type", "refresh_token"); body.add("refresh_token", refreshToken);
-        return requestToken(body);
+        try {
+            return requestToken(body);
+        } catch (InvalidRefreshTokenException e) {
+            log.warn("TikTok refresh token is invalid or expired; reauthorization required");
+            throw new SocialReauthorizationException();
+        }
     }
 
     private PlatformToken requestToken(MultiValueMap<String, String> body) {
@@ -76,9 +84,20 @@ public class TikTokOAuthClient implements PlatformApiPort {
         try {
             response = restClient.post().uri(properties.tokenUrl())
                     .contentType(MediaType.APPLICATION_FORM_URLENCODED).body(body).retrieve().body(Map.class);
+        } catch (RestClientResponseException e) {
+            Map<?, ?> error = null;
+            try { error = e.getResponseBodyAs(Map.class); } catch (RuntimeException ignored) { }
+            if ("refresh_token".equals(body.getFirst("grant_type")) && error != null && "invalid_grant".equals(error.get("error"))) {
+                throw new InvalidRefreshTokenException();
+            }
+            log.warn("TikTok OAuth token request failed with HTTP status {}", e.getStatusCode().value());
+            throw new IllegalStateException("TikTok token request failed");
         } catch (RestClientException e) {
             log.warn("TikTok OAuth token request failed");
             throw new IllegalStateException("TikTok token request failed");
+        }
+        if (response != null && "refresh_token".equals(body.getFirst("grant_type")) && "invalid_grant".equals(response.get("error"))) {
+            throw new InvalidRefreshTokenException();
         }
         if (response == null || !(response.get("access_token") instanceof String token) || token.isBlank()) {
             log.warn("TikTok OAuth token response was unsuccessful");
@@ -93,22 +112,89 @@ public class TikTokOAuthClient implements PlatformApiPort {
         Map<String, Object> response;
         try {
             response = restClient.get()
-                    .uri(properties.userInfoUrl() + "?fields=open_id,union_id,avatar_url,display_name,follower_count,likes_count")
+                    .uri(properties.userInfoUrl() + "?fields=open_id,union_id,avatar_url,display_name,follower_count,following_count,likes_count,video_count")
                     .header("Authorization", "Bearer " + accessToken).retrieve().body(Map.class);
+        } catch (RestClientResponseException e) {
+            Map<?, ?> errorBody = null;
+            try { errorBody = e.getResponseBodyAs(Map.class); } catch (RuntimeException ignored) { }
+            if (errorBody != null && errorBody.get("error") instanceof Map<?, ?> error && isScopeError(error.get("code"))) {
+                log.warn("TikTok user info requires additional user authorization");
+                throw new SocialScopeException();
+            }
+            log.warn("TikTok user info request failed with HTTP status {}", e.getStatusCode().value());
+            throw new IllegalStateException("TikTok user info request failed");
         } catch (RestClientException e) {
             log.warn("TikTok user info request failed");
             throw new IllegalStateException("TikTok user info request failed");
         }
         Map<String, Object> error = response != null && response.get("error") instanceof Map<?, ?> value ? cast(value) : null;
         if (error != null && error.get("code") != null && !"ok".equals(error.get("code"))) {
+            if (isScopeError(error.get("code"))) {
+                log.warn("TikTok user info requires additional user authorization");
+                throw new SocialScopeException();
+            }
             log.warn("TikTok user info response was unsuccessful");
             throw new IllegalStateException("TikTok user info request failed");
         }
         Map<String, Object> data = response != null && response.get("data") instanceof Map<?, ?> value ? cast(value) : null;
         Map<String, Object> user = data != null && data.get("user") instanceof Map<?, ?> value ? cast(value) : null;
         if (user == null) throw new IllegalStateException("TikTok response is missing data.user");
-        return new PlatformUserInfo(text(user, "display_name"), toInt(user.get("follower_count")),
-                toLong(user.get("likes_count")), text(user, "open_id"), text(user, "union_id"), text(user, "avatar_url"));
+        Long followers = toLong(user.get("follower_count"));
+        Long following = toLong(user.get("following_count"));
+        Long likes = toLong(user.get("likes_count"));
+        Long videos = toLong(user.get("video_count"));
+        if (followers == null || followers < 0 || followers > Integer.MAX_VALUE || following == null || following < 0
+                || likes == null || likes < 0 || videos == null || videos < 0) {
+            throw new IllegalStateException("TikTok response is missing valid statistics");
+        }
+        return new PlatformUserInfo(text(user, "display_name"), followers.intValue(), likes,
+                text(user, "open_id"), text(user, "union_id"), text(user, "avatar_url"), following, videos);
+    }
+
+    /** Query Videos proves the ID belongs to the user represented by the access token. */
+    @Override
+    public VideoPage listVideos(String accessToken, Long cursor, int maxCount) {
+        Map<String, Object> body = new java.util.LinkedHashMap<>();
+        body.put("max_count", maxCount);
+        if (cursor != null) body.put("cursor", cursor);
+        Map<String, Object> response;
+        try {
+            response = restClient.post()
+                    .uri("https://open.tiktokapis.com/v2/video/list/?fields=id,title,create_time,duration,embed_link,like_count,comment_count,share_count,view_count")
+                    .header("Authorization", "Bearer " + accessToken).contentType(MediaType.APPLICATION_JSON)
+                    .body(body).retrieve().body(Map.class);
+        } catch (RestClientResponseException e) {
+            Map<?, ?> payload = null;
+            try { payload = e.getResponseBodyAs(Map.class); } catch (RuntimeException ignored) { }
+            if (payload != null && payload.get("error") instanceof Map<?, ?> error && isScopeError(error.get("code"))) {
+                log.warn("TikTok video list requires additional user authorization");
+                throw new SocialScopeException();
+            }
+            log.warn("TikTok video list failed with HTTP status {}", e.getStatusCode().value());
+            throw new IllegalStateException("TikTok video list request failed");
+        } catch (RestClientException e) {
+            log.warn("TikTok video list request failed");
+            throw new IllegalStateException("TikTok video list request failed");
+        }
+        Map<String, Object> error = response != null && response.get("error") instanceof Map<?, ?> value ? cast(value) : null;
+        if (error != null && error.get("code") != null && !"ok".equals(error.get("code"))) {
+            if (isScopeError(error.get("code"))) throw new SocialScopeException();
+            throw new IllegalStateException("TikTok video list request failed");
+        }
+        Map<String, Object> data = response != null && response.get("data") instanceof Map<?, ?> value ? cast(value) : null;
+        if (data == null || !(data.get("videos") instanceof List<?> videos) || !(data.get("has_more") instanceof Boolean hasMore)) {
+            throw new IllegalStateException("TikTok video list response is incomplete");
+        }
+        Long nextCursor = toLong(data.get("cursor"));
+        if (hasMore && nextCursor == null) throw new IllegalStateException("TikTok video list cursor is missing");
+        List<VideoItem> items = videos.stream().map(item -> {
+            if (!(item instanceof Map<?, ?> raw)) throw new IllegalStateException("Invalid TikTok video");
+            Map<String, Object> video = cast(raw);
+            return new VideoItem(text(video, "id"), text(video, "title"), toLong(video.get("create_time")),
+                    toLong(video.get("duration")), text(video, "embed_link"), toLong(video.get("like_count")),
+                    toLong(video.get("comment_count")), toLong(video.get("share_count")), toLong(video.get("view_count")));
+        }).toList();
+        return new VideoPage(items, nextCursor, hasMore);
     }
 
     /** Query Videos proves the ID belongs to the user represented by the access token. */
@@ -142,6 +228,10 @@ public class TikTokOAuthClient implements PlatformApiPort {
     }
 
     private static String text(Map<String, Object> map, String key) { return map.get(key) == null ? null : map.get(key).toString(); }
+    private static final class InvalidRefreshTokenException extends RuntimeException { }
+    private static boolean isScopeError(Object code) {
+        return "scope_not_authorized".equals(code) || "scope_permission_missed".equals(code);
+    }
     @SuppressWarnings("unchecked") private static Map<String, Object> cast(Map<?, ?> map) { return (Map<String, Object>) map; }
     private static boolean isZero(Object value) { try { return value == null || Long.parseLong(value.toString()) == 0; } catch (NumberFormatException e) { return false; } }
     private static String encode(String value) { return URLEncoder.encode(value, StandardCharsets.UTF_8); }

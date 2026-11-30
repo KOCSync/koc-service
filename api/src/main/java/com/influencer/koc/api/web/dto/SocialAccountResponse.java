@@ -16,6 +16,11 @@ public record SocialAccountResponse(
         BigDecimal engagementRate,
         SocialAccount.Source source,
         Instant verifiedAt,
+        Long followingCount,
+        Long likesCount,
+        Long videoCount,
+        Instant statsFetchedAt,
+        boolean needsReauth,
         Instant createdAt,
         Instant updatedAt) {
 
@@ -23,6 +28,7 @@ public record SocialAccountResponse(
         return new SocialAccountResponse(
                 account.getId(), account.getKocId(), account.getPlatform(), account.getHandle(),
                 account.getFollowersCount(), account.getEngagementRate(), account.getSource(),
-                account.getVerifiedAt(), account.getCreatedAt(), account.getUpdatedAt());
+                account.getVerifiedAt(), account.getFollowingCount(), account.getLikesCount(),
+                account.getVideoCount(), account.getStatsFetchedAt(), account.isNeedsReauth(), account.getCreatedAt(), account.getUpdatedAt());
     }
 }

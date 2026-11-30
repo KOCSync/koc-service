@@ -48,6 +48,11 @@ public class SocialAccount {
     private String unionId;
     private String avatarUrl;
     private String displayName;
+    private Long followingCount;
+    private Long likesCount;
+    private Long videoCount;
+    private Instant statsFetchedAt;
+    private boolean needsReauth;
     private final Instant createdAt;
     private Instant updatedAt;
 
@@ -161,6 +166,19 @@ public class SocialAccount {
     public String getUnionId() { return unionId; }
     public String getAvatarUrl() { return avatarUrl; }
     public String getDisplayName() { return displayName; }
+    public Long getFollowingCount() { return followingCount; }
+    public Long getLikesCount() { return likesCount; }
+    public Long getVideoCount() { return videoCount; }
+    public Instant getStatsFetchedAt() { return statsFetchedAt; }
+    public boolean isNeedsReauth() { return needsReauth; }
+    public void setNeedsReauth(boolean needsReauth) { this.needsReauth = needsReauth; }
+
+    public void setPlatformStats(Long followingCount, Long likesCount, Long videoCount, Instant fetchedAt) {
+        this.followingCount = followingCount;
+        this.likesCount = likesCount;
+        this.videoCount = videoCount;
+        this.statsFetchedAt = fetchedAt;
+    }
 
     public UUID getId() {
         return id;

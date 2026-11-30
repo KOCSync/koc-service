@@ -71,6 +71,10 @@ public class SocialOAuthController {
             return ResponseEntity.status(HttpStatus.FOUND)
                     .location(URI.create(redirect))
                     .build();
+        } catch (com.influencer.koc.core.domain.exception.SocialScopeException e) {
+            String redirect = frontendUrl + "/koc/onboarding?oauth_status=error&message="
+                    + java.net.URLEncoder.encode(e.getMessage(), java.nio.charset.StandardCharsets.UTF_8);
+            return ResponseEntity.status(HttpStatus.FOUND).location(URI.create(redirect)).build();
         } catch (Exception e) {
             String redirect = frontendUrl + "/koc/onboarding"
                     + "?oauth_status=error"
