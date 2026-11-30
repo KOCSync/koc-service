@@ -32,6 +32,24 @@ public class TikTokPostingInfoService implements GetTikTokPostingInfo {
 
     @Override
     public TikTokPostingPort.CreatorInfo getCreatorInfo(UUID kocId, UUID accountId) {
+        return posting.getCreatorInfo(accessToken(kocId, accountId));
+    }
+
+    @Override
+    public TikTokPostingPort.PostingStatus getStatus(UUID kocId, UUID accountId, String publishId) {
+        if (publishId == null || publishId.isBlank() || publishId.length() > 64) {
+            throw new BadRequestException("Mã đăng TikTok không hợp lệ");
+        }
+        return posting.getStatus(accessToken(kocId, accountId), publishId);
+    }
+
+    @Override
+    public String initDirectPost(UUID kocId, UUID accountId, TikTokPostingPort.DirectPostRequest request) {
+        if (request == null) throw new BadRequestException("Thiếu thông tin bài đăng TikTok");
+        return posting.initDirectPost(accessToken(kocId, accountId), request);
+    }
+
+    private String accessToken(UUID kocId, UUID accountId) {
         var account = accounts.findById(accountId).orElseThrow(() -> new SocialAccountNotFoundException(accountId));
         if (!account.getKocId().equals(kocId)) throw new OperationNotPermittedException("Bạn không sở hữu tài khoản này");
         if (account.getPlatform() != PlatformType.TIKTOK || account.getOauthTokenEncrypted() == null) {
@@ -62,6 +80,6 @@ public class TikTokPostingInfoService implements GetTikTokPostingInfo {
             accounts.save(account);
             token = refreshed.accessToken();
         }
-        return posting.getCreatorInfo(token);
+        return token;
     }
 }
