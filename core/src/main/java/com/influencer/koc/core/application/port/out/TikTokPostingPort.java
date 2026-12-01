@@ -4,6 +4,13 @@ import java.util.List;
 
 /** TikTok Content Posting API; only application services may supply decrypted tokens. */
 public interface TikTokPostingPort {
+    /** Provider initialization was never sent or was explicitly rejected. */
+    final class NotSubmitted extends IllegalStateException {
+        public NotSubmitted(String message) {
+            super(message);
+        }
+    }
+
     record CreatorInfo(String username, String nickname, String avatarUrl, List<String> privacyOptions,
                        boolean commentDisabled, boolean duetDisabled, boolean stitchDisabled,
                        int maxVideoDurationSeconds) { }

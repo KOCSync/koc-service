@@ -46,7 +46,9 @@ public class TikTokPostingInfoService implements GetTikTokPostingInfo {
     @Override
     public String initDirectPost(UUID kocId, UUID accountId, TikTokPostingPort.DirectPostRequest request) {
         if (request == null) throw new BadRequestException("Thiếu thông tin bài đăng TikTok");
-        return posting.initDirectPost(accessToken(kocId, accountId), request);
+        // Resolve credentials before entering the non-idempotent provider call.
+        String token = accessToken(kocId, accountId);
+        return posting.initDirectPost(token, request);
     }
 
     private String accessToken(UUID kocId, UUID accountId) {

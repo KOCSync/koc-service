@@ -76,7 +76,14 @@ public class TikTokPostingClient implements TikTokPostingPort {
     public String initDirectPost(String accessToken, DirectPostRequest request) {
         if (request == null) throw new IllegalArgumentException("TikTok post request is required");
         validateMediaUrl(request.mediaUrl());
-        CreatorInfo creator = getCreatorInfo(accessToken);
+        CreatorInfo creator;
+        try {
+            creator = getCreatorInfo(accessToken);
+        } catch (SocialScopeException e) {
+            throw new NotSubmitted("Tài khoản TikTok cần cấp lại quyền đăng video.publish.");
+        } catch (RuntimeException e) {
+            throw new NotSubmitted("Chưa kiểm tra được quyền đăng của tài khoản TikTok. Hãy thử lại.");
+        }
         TikTokPostingPolicy.validate(creator, request.settings(), request.photo(), request.durationSeconds());
         PostSettings settings = request.settings();
         Map<String, Object> postInfo = new LinkedHashMap<>();
@@ -132,7 +139,7 @@ public class TikTokPostingClient implements TikTokPostingPort {
                 throw new IllegalArgumentException();
             }
         } catch (RuntimeException e) {
-            throw new IllegalStateException("URL media không thuộc đường dẫn TikTok đã xác minh");
+            throw new NotSubmitted("URL media không thuộc đường dẫn TikTok đã xác minh.");
         }
     }
 
@@ -144,6 +151,10 @@ public class TikTokPostingClient implements TikTokPostingPort {
         } catch (RestClientResponseException e) {
             Map<?, ?> payload = null;
             try { payload = e.getResponseBodyAs(Map.class); } catch (RuntimeException ignored) { }
+            if (e.getStatusCode().is4xxClientError() && payload != null
+                    && payload.get("error") instanceof Map<?, ?> error && error.get("code") instanceof String code) {
+                checkInitRejection(path, code);
+            }
             if (payload != null && payload.get("error") instanceof Map<?, ?> error && isScopeError(error.get("code"))) {
                 log.warn("TikTok Content Posting requires additional authorization");
                 throw new SocialScopeException();
@@ -159,14 +170,39 @@ public class TikTokPostingClient implements TikTokPostingPort {
             throw new IllegalStateException("TikTok Content Posting response is incomplete");
         }
         if (!"ok".equals(code)) {
+            checkInitRejection(path, code);
             if (isScopeError(code)) throw new SocialScopeException();
-            log.warn("TikTok Content Posting rejected request");
+            log.warn("TikTok Content Posting rejected request (code={})", safeErrorCode(code));
             throw new IllegalStateException("TikTok chưa thể xử lý yêu cầu đăng bài");
         }
         if (!(result.get("data") instanceof Map<?, ?> data)) {
             throw new IllegalStateException("TikTok Content Posting response is incomplete");
         }
         return data;
+    }
+
+    private static String safeErrorCode(String code) {
+        return code != null && code.matches("[a-zA-Z0-9_]{1,80}") ? code : "unknown";
+    }
+
+    private static void checkInitRejection(String path, String code) {
+        if (!"content/init/".equals(path) && !"video/init/".equals(path)) return;
+        String message = switch (code) {
+            case "url_ownership_unverified" -> "TikTok chưa xác minh domain hoặc đường dẫn của tệp.";
+            case "unaudited_client_can_only_post_to_private_accounts" ->
+                    "TikTok chỉ cho ứng dụng chưa được duyệt đăng lên tài khoản riêng tư.";
+            case "scope_not_authorized", "scope_permission_missed", "access_token_invalid" ->
+                    "Tài khoản TikTok cần xác thực lại và cấp quyền đăng video.publish.";
+            case "privacy_level_option_mismatch" -> "Hãy chọn lại quyền riêng tư do TikTok cung cấp.";
+            case "rate_limit_exceeded", "spam_risk_too_many_posts", "spam_risk_too_many_pending_share" ->
+                    "TikTok đã giới hạn số yêu cầu đăng. Hãy thử lại sau.";
+            case "invalid_param" -> "TikTok từ chối thông tin bài đăng. Hãy kiểm tra lại nội dung và quyền riêng tư.";
+            default -> null;
+        };
+        if (message != null) {
+            log.warn("TikTok rejected post initialization (code={})", code);
+            throw new NotSubmitted(message);
+        }
     }
 
     private static boolean isScopeError(Object code) {

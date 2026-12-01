@@ -2,7 +2,11 @@ package com.influencer.koc.api.web;
 
 import com.influencer.koc.core.application.port.in.GetTikTokPostingInfo;
 import com.influencer.koc.core.application.port.out.TikTokPostingPort.DirectPostRequest;
+import com.influencer.koc.core.application.port.out.TikTokPostingPort.NotSubmitted;
 import com.influencer.koc.core.domain.exception.OperationNotPermittedException;
+import com.influencer.koc.core.domain.exception.BadRequestException;
+import com.influencer.koc.core.domain.exception.SocialAccountNotFoundException;
+import org.springframework.http.ResponseEntity;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -29,16 +33,23 @@ public class InternalTikTokPostingController {
     }
 
     public record InitRequest(UUID kocId, UUID accountId, DirectPostRequest post) { }
-    public record InitResponse(String publishId) { }
+    public record InitResponse(String publishId, String rejection) { }
 
     @PostMapping("/init")
-    public InitResponse init(@RequestHeader(name = "X-Internal-Secret", required = false) String supplied,
+    public ResponseEntity<InitResponse> init(@RequestHeader(name = "X-Internal-Secret", required = false) String supplied,
                              @RequestBody InitRequest request) {
         byte[] actual = supplied == null ? new byte[0] : supplied.getBytes(StandardCharsets.UTF_8);
         if (!MessageDigest.isEqual(secret, actual)) throw new OperationNotPermittedException("Invalid internal secret");
         if (request == null || request.kocId() == null || request.accountId() == null || request.post() == null) {
             throw new IllegalArgumentException("Missing posting request fields");
         }
-        return new InitResponse(posting.initDirectPost(request.kocId(), request.accountId(), request.post()));
+        try {
+            return ResponseEntity.ok(new InitResponse(
+                    posting.initDirectPost(request.kocId(), request.accountId(), request.post()), null));
+        } catch (NotSubmitted | BadRequestException | OperationNotPermittedException | SocialAccountNotFoundException e) {
+            return ResponseEntity.status(422)
+                    .header("X-TikTok-Post-Outcome", "not-submitted")
+                    .body(new InitResponse(null, e.getMessage()));
+        }
     }
 }
