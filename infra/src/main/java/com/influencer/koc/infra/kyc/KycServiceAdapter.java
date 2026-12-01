@@ -42,7 +42,7 @@ public class KycServiceAdapter implements KycGatewayPort {
         this.internalSecret = internalSecret.getBytes(StandardCharsets.UTF_8);
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout(Duration.ofSeconds(5));
-        requestFactory.setReadTimeout(Duration.ofSeconds(30)); // verify = Didit đồng bộ
+        requestFactory.setReadTimeout(Duration.ofSeconds(60)); // Document, liveness and face match run sequentially.
         this.client = RestClient.builder()
                 .baseUrl(kycBaseUrl)
                 .defaultHeader("X-Internal-Secret", internalSecret)

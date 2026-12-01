@@ -5,6 +5,7 @@ import com.influencer.koc.core.application.port.in.ManageKycSessionUseCase;
 import com.influencer.koc.core.application.port.in.KycStatusView;
 import com.influencer.koc.core.application.port.out.KocProfileRepositoryPort;
 import com.influencer.koc.core.application.port.out.KycGatewayPort;
+import com.influencer.koc.core.domain.exception.OperationNotPermittedException;
 import com.influencer.koc.core.domain.exception.KocProfileNotFoundException;
 import com.influencer.koc.core.domain.model.KocProfile;
 
@@ -44,6 +45,16 @@ public class KycFacadeService implements ManageKycSessionUseCase, GetKycQuery {
         return kycGateway.getRecord(profile.getId())
                 .map(KycFacadeService::toView)
                 .orElse(new KycStatusView(NOT_STARTED, null, null));
+    }
+
+    static void requireApproved(KycGatewayPort kycGateway, UUID kocId) {
+        boolean approved = kycGateway.getRecord(kocId)
+                .filter(record -> "APPROVED".equals(record.status()))
+                .isPresent();
+        if (!approved) {
+            throw new OperationNotPermittedException(
+                    "Bạn cần hoàn tất xác minh danh tính trước khi xác thực tài khoản mạng xã hội.");
+        }
     }
 
     private KocProfile loadProfile(UUID userId) {

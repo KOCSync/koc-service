@@ -2,6 +2,7 @@ package com.influencer.koc.core.application.service;
 
 import com.influencer.koc.core.application.port.in.SocialOAuthUseCase;
 import com.influencer.koc.core.application.port.out.KocAuditLogPort;
+import com.influencer.koc.core.application.port.out.KycGatewayPort;
 import com.influencer.koc.core.application.port.out.OAuthStateStorePort;
 import com.influencer.koc.core.application.port.out.PlatformApiPort;
 import com.influencer.koc.core.application.port.out.SocialAccountRepositoryPort;
@@ -45,6 +46,7 @@ public class SocialOAuthService implements SocialOAuthUseCase {
     private final KocAuditLogPort auditLog;
     private final Clock clock;
     private final SocialPlatformRepositoryPort platforms;
+    private final KycGatewayPort kycGateway;
 
     private final SecureRandom secureRandom = new SecureRandom();
 
@@ -53,17 +55,9 @@ public class SocialOAuthService implements SocialOAuthUseCase {
                               Map<PlatformType, PlatformApiPort> platformApis,
                               TokenCipherPort tokenCipher,
                               KocAuditLogPort auditLog,
-                              Clock clock) {
-        this(accounts, stateStore, platformApis, tokenCipher, auditLog, clock, null);
-    }
-
-    public SocialOAuthService(SocialAccountRepositoryPort accounts,
-                              OAuthStateStorePort stateStore,
-                              Map<PlatformType, PlatformApiPort> platformApis,
-                              TokenCipherPort tokenCipher,
-                              KocAuditLogPort auditLog,
                               Clock clock,
-                              SocialPlatformRepositoryPort platforms) {
+                              SocialPlatformRepositoryPort platforms,
+                              KycGatewayPort kycGateway) {
         this.accounts = Objects.requireNonNull(accounts, "accounts");
         this.stateStore = Objects.requireNonNull(stateStore, "stateStore");
         this.platformApis = Objects.requireNonNull(platformApis, "platformApis");
@@ -71,6 +65,7 @@ public class SocialOAuthService implements SocialOAuthUseCase {
         this.auditLog = Objects.requireNonNull(auditLog, "auditLog");
         this.clock = Objects.requireNonNull(clock, "clock");
         this.platforms = platforms;
+        this.kycGateway = Objects.requireNonNull(kycGateway, "kycGateway");
     }
 
     @Override
@@ -93,6 +88,7 @@ public class SocialOAuthService implements SocialOAuthUseCase {
             throw new BadRequestException("Chỉ hỗ trợ đăng TikTok trực tiếp cho tài khoản TikTok");
         }
         requireEnabled(account.getPlatform());
+        KycFacadeService.requireApproved(kycGateway, kocId);
         PlatformApiPort api = platformApis.get(account.getPlatform());
         if (api == null) {
             throw new BadRequestException(
@@ -121,6 +117,7 @@ public class SocialOAuthService implements SocialOAuthUseCase {
         if (!account.getKocId().equals(oauthState.kocId())) {
             throw new OperationNotPermittedException("Tài khoản không thuộc KOC trong state");
         }
+        KycFacadeService.requireApproved(kycGateway, account.getKocId());
         PlatformApiPort api = platformApis.get(account.getPlatform());
         if (api == null) {
             throw new BadRequestException(

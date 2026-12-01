@@ -154,7 +154,8 @@ public class KocProfile {
 
     public boolean isEligibleForInvitation(List<SocialAccount> socialAccounts) {
         return isProfileCompleted() && socialAccounts.stream()
-                .anyMatch(account -> account.getVerifiedAt() != null);
+                .anyMatch(account -> account.getKocId().equals(id)
+                        && account.getVerifiedAt() != null && !account.isNeedsReauth());
     }
 
     public UUID getId() {

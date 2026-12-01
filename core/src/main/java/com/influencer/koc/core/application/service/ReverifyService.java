@@ -2,6 +2,7 @@ package com.influencer.koc.core.application.service;
 
 import com.influencer.koc.core.application.port.in.ReverifyUseCase;
 import com.influencer.koc.core.application.port.out.KocAuditLogPort;
+import com.influencer.koc.core.application.port.out.KycGatewayPort;
 import com.influencer.koc.core.application.port.out.PlatformApiPort;
 import com.influencer.koc.core.application.port.out.SocialAccountRepositoryPort;
 import com.influencer.koc.core.application.port.out.SocialPlatformRepositoryPort;
@@ -37,33 +38,29 @@ public class ReverifyService implements ReverifyUseCase {
     private final KocAuditLogPort auditLog;
     private final Clock clock;
     private final SocialPlatformRepositoryPort platforms;
-
-    public ReverifyService(SocialAccountRepositoryPort accounts,
-                           Map<PlatformType, PlatformApiPort> platformApis,
-                           TokenCipherPort tokenCipher,
-                           KocAuditLogPort auditLog,
-                           Clock clock) {
-        this(accounts, platformApis, tokenCipher, auditLog, clock, null);
-    }
+    private final KycGatewayPort kycGateway;
 
     public ReverifyService(SocialAccountRepositoryPort accounts,
                            Map<PlatformType, PlatformApiPort> platformApis,
                            TokenCipherPort tokenCipher,
                            KocAuditLogPort auditLog,
                            Clock clock,
-                           SocialPlatformRepositoryPort platforms) {
+                           SocialPlatformRepositoryPort platforms,
+                           KycGatewayPort kycGateway) {
         this.accounts = Objects.requireNonNull(accounts, "accounts");
         this.platformApis = Objects.requireNonNull(platformApis, "platformApis");
         this.tokenCipher = Objects.requireNonNull(tokenCipher, "tokenCipher");
         this.auditLog = Objects.requireNonNull(auditLog, "auditLog");
         this.clock = Objects.requireNonNull(clock, "clock");
         this.platforms = platforms;
+        this.kycGateway = Objects.requireNonNull(kycGateway, "kycGateway");
     }
 
     @Override
     public SocialAccount reverify(UUID socialAccountId) {
         SocialAccount account = accounts.findById(socialAccountId)
                 .orElseThrow(() -> new SocialAccountNotFoundException(socialAccountId));
+        KycFacadeService.requireApproved(kycGateway, account.getKocId());
         if (platforms != null && !platforms.findByCode(account.getPlatform()).map(p -> p.isEnabled()).orElse(false)) {
             throw new BadRequestException("Platform đang bị tắt: " + account.getPlatform());
         }

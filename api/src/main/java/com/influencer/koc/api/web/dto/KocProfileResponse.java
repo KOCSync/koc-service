@@ -41,7 +41,8 @@ public record KocProfileResponse(
                 profile.getDemographics(), profile.getReputationScore(),
                 profile.getAvatarUrl(),
                 kycStatus,
-                profile.isEligibleForInvitation(socialAccounts == null ? List.of() : socialAccounts),
+                "APPROVED".equals(kycStatus)
+                        && profile.isEligibleForInvitation(socialAccounts == null ? List.of() : socialAccounts),
                 profile.getCreatedAt(), profile.getUpdatedAt(),
                 socialAccounts == null ? List.of()
                         : socialAccounts.stream().map(SocialAccountResponse::of).toList());

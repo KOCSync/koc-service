@@ -72,8 +72,9 @@ public class UseCaseConfig {
                                                                   PendingFinalVerifyPort pendingFinalVerify,
                                                                   KocAuditLogPort auditLog,
                                                                   SocialPlatformRepositoryPort platforms,
+                                                                  KycGatewayPort kycGateway,
                                                                   Clock clock) {
-        return new SocialAccountManagementService(repository, pendingFinalVerify, auditLog, clock, platforms);
+        return new SocialAccountManagementService(repository, pendingFinalVerify, auditLog, clock, platforms, kycGateway);
     }
 
     @Bean
@@ -120,9 +121,10 @@ public class UseCaseConfig {
                                           TokenCipherPort tokenCipher,
                                           KocAuditLogPort auditLog,
                                           SocialPlatformRepositoryPort platforms,
+                                          KycGatewayPort kycGateway,
                                           Clock clock) {
         return new SocialOAuthService(accounts, stateStore, platformRegistry(apiClients),
-                tokenCipher, auditLog, clock, platforms);
+                tokenCipher, auditLog, clock, platforms, kycGateway);
     }
 
     /** Re-verify định kỳ chống follow ảo (fix A4) — mọi platform có OAuth adapter. */
@@ -132,9 +134,10 @@ public class UseCaseConfig {
                                     TokenCipherPort tokenCipher,
                                     KocAuditLogPort auditLog,
                                     SocialPlatformRepositoryPort platforms,
+                                    KycGatewayPort kycGateway,
                                     Clock clock) {
         return new ReverifyService(accounts, platformRegistry(apiClients), tokenCipher,
-                auditLog, clock, platforms);
+                auditLog, clock, platforms, kycGateway);
     }
 
     /** BIZ-5 — tra cứu bài MXH cho final-verify (content-service gọi qua internal API). */

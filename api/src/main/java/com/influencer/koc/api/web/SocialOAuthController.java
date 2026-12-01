@@ -4,6 +4,8 @@ import com.influencer.koc.api.security.TokenRoles;
 import com.influencer.koc.core.application.port.in.GetKocProfileQuery;
 import com.influencer.koc.core.application.port.in.SocialOAuthUseCase;
 import com.influencer.koc.core.domain.exception.BadRequestException;
+import com.influencer.koc.core.domain.exception.OperationNotPermittedException;
+import com.influencer.koc.core.domain.exception.SocialScopeException;
 import com.influencer.koc.core.domain.model.SocialAccount;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
@@ -78,7 +80,7 @@ public class SocialOAuthController {
             return ResponseEntity.status(HttpStatus.FOUND)
                     .location(URI.create(redirect))
                     .build();
-        } catch (com.influencer.koc.core.domain.exception.SocialScopeException e) {
+        } catch (SocialScopeException | OperationNotPermittedException e) {
             String redirect = frontendUrl + "/koc/onboarding?oauth_status=error&message="
                     + java.net.URLEncoder.encode(e.getMessage(), java.nio.charset.StandardCharsets.UTF_8);
             return ResponseEntity.status(HttpStatus.FOUND).location(URI.create(redirect)).build();

@@ -2,6 +2,7 @@ package com.influencer.koc.core.application.service;
 
 import com.influencer.koc.core.application.port.in.ManageSocialAccountUseCase;
 import com.influencer.koc.core.application.port.out.KocAuditLogPort;
+import com.influencer.koc.core.application.port.out.KycGatewayPort;
 import com.influencer.koc.core.application.port.out.PendingFinalVerifyPort;
 import com.influencer.koc.core.application.port.out.SocialAccountRepositoryPort;
 import com.influencer.koc.core.application.port.out.SocialPlatformRepositoryPort;
@@ -27,24 +28,20 @@ public class SocialAccountManagementService implements ManageSocialAccountUseCas
     private final KocAuditLogPort auditLog;
     private final Clock clock;
     private final SocialPlatformRepositoryPort platforms;
-
-    public SocialAccountManagementService(SocialAccountRepositoryPort repository,
-                                          PendingFinalVerifyPort pendingFinalVerify,
-                                          KocAuditLogPort auditLog,
-                                          Clock clock) {
-        this(repository, pendingFinalVerify, auditLog, clock, null);
-    }
+    private final KycGatewayPort kycGateway;
 
     public SocialAccountManagementService(SocialAccountRepositoryPort repository,
                                           PendingFinalVerifyPort pendingFinalVerify,
                                           KocAuditLogPort auditLog,
                                           Clock clock,
-                                          SocialPlatformRepositoryPort platforms) {
+                                          SocialPlatformRepositoryPort platforms,
+                                          KycGatewayPort kycGateway) {
         this.repository = Objects.requireNonNull(repository, "repository");
         this.pendingFinalVerify = Objects.requireNonNull(pendingFinalVerify, "pendingFinalVerify");
         this.auditLog = Objects.requireNonNull(auditLog, "auditLog");
         this.clock = Objects.requireNonNull(clock, "clock");
         this.platforms = platforms;
+        this.kycGateway = Objects.requireNonNull(kycGateway, "kycGateway");
     }
 
     @Override
@@ -111,6 +108,7 @@ public class SocialAccountManagementService implements ManageSocialAccountUseCas
     public SocialAccount verify(UUID id) {
         SocialAccount account = repository.findById(id)
                 .orElseThrow(() -> new SocialAccountNotFoundException(id));
+        KycFacadeService.requireApproved(kycGateway, account.getKocId());
         account.markVerified(clock.instant());
         SocialAccount saved = repository.save(account);
         auditLog.append(KocAuditLog.append(saved.getKocId(),

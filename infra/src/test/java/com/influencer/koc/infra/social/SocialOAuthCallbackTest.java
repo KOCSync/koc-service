@@ -2,6 +2,7 @@ package com.influencer.koc.infra.social;
 
 import com.influencer.koc.core.application.port.out.*;
 import com.influencer.koc.core.application.service.SocialOAuthService;
+import com.influencer.koc.core.domain.exception.OperationNotPermittedException;
 import com.influencer.koc.core.domain.model.PlatformType;
 import com.influencer.koc.core.domain.model.SocialAccount;
 import org.junit.jupiter.api.Test;
@@ -23,19 +24,55 @@ class SocialOAuthCallbackTest {
     private final PlatformApiPort api = mock(PlatformApiPort.class);
     private final TokenCipherPort cipher = mock(TokenCipherPort.class);
     private final KocAuditLogPort audit = mock(KocAuditLogPort.class);
+    private final KycGatewayPort kyc = mock(KycGatewayPort.class);
     private final Instant now = Instant.parse("2026-11-30T00:00:00Z");
     private final UUID kocId = UUID.randomUUID();
     private final SocialAccount account = SocialAccount.create(kocId, PlatformType.TIKTOK, "old", now);
     private final SocialOAuthService service = new SocialOAuthService(accounts, states,
-            Map.of(PlatformType.TIKTOK, api), cipher, audit, Clock.fixed(now, ZoneOffset.UTC));
+            Map.of(PlatformType.TIKTOK, api), cipher, audit, Clock.fixed(now, ZoneOffset.UTC), null, kyc);
 
     private void setup(String infoOpenId) {
         when(states.consume("state")).thenReturn(new OAuthStateStorePort.OAuthState(kocId, account.getId(), "verifier"));
         when(accounts.findById(account.getId())).thenReturn(Optional.of(account));
+        when(kyc.getRecord(kocId)).thenReturn(Optional.of(new KycGatewayPort.KycRecord("APPROVED", null, null)));
         when(api.exchangeCode("code", "verifier")).thenReturn(new PlatformApiPort.PlatformToken("access", "refresh", 3600L, "open"));
         when(api.fetchUserInfo("access")).thenReturn(new PlatformApiPort.PlatformUserInfo("Creator", 12, 30L, infoOpenId, "union", "avatar", 4L, 7L));
         when(cipher.encrypt(anyString())).thenAnswer(invocation -> "encrypted-" + invocation.getArgument(0));
         when(accounts.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+    }
+
+    @Test
+    void requiresApprovedKycBeforeStartingOAuthOrGrantingPostingPermission() {
+        when(accounts.findById(account.getId())).thenReturn(Optional.of(account));
+        when(kyc.getRecord(kocId)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.getAuthorizeUrl(kocId, account.getId()))
+                .isInstanceOf(OperationNotPermittedException.class);
+        assertThatThrownBy(() -> service.getPostingAuthorizeUrl(kocId, account.getId()))
+                .isInstanceOf(OperationNotPermittedException.class);
+        verifyNoInteractions(api, states);
+    }
+
+    @Test
+    void allowsOAuthToStartAfterKycApproval() {
+        when(accounts.findById(account.getId())).thenReturn(Optional.of(account));
+        when(kyc.getRecord(kocId)).thenReturn(Optional.of(new KycGatewayPort.KycRecord("APPROVED", null, null)));
+        when(api.buildAuthUrl(anyString(), anyString())).thenReturn("https://example.com/authorize");
+
+        assertThat(service.getAuthorizeUrl(kocId, account.getId())).isEqualTo("https://example.com/authorize");
+        verify(states).save(anyString(), eq(kocId), eq(account.getId()), anyString());
+    }
+
+    @Test
+    void rejectsCallbackWhenKycIsNoLongerApproved() {
+        when(states.consume("state")).thenReturn(new OAuthStateStorePort.OAuthState(kocId, account.getId(), "verifier"));
+        when(accounts.findById(account.getId())).thenReturn(Optional.of(account));
+        when(kyc.getRecord(kocId)).thenReturn(Optional.of(new KycGatewayPort.KycRecord("IN_REVIEW", null, null)));
+
+        assertThatThrownBy(() -> service.handleCallback("code", "state"))
+                .isInstanceOf(OperationNotPermittedException.class);
+        verifyNoInteractions(api);
+        verify(accounts, never()).save(any());
     }
 
     @Test
