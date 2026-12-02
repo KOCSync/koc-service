@@ -22,7 +22,9 @@ public enum ErrorCode {
     REQ_004("REQ_004", HttpStatus.UNPROCESSABLE_ENTITY, "Unprocessable Entity"),
     SYS_001("SYS_001", HttpStatus.INTERNAL_SERVER_ERROR, "Internal Server Error"),
     /** Service phụ thuộc (identity, ...) lỗi / không gọi được. */
-    SYS_002("SYS_002", HttpStatus.BAD_GATEWAY, "Bad Gateway");
+    SYS_002("SYS_002", HttpStatus.BAD_GATEWAY, "Bad Gateway"),
+    SYS_003("SYS_003", HttpStatus.SERVICE_UNAVAILABLE, "Service Unavailable"),
+    SYS_004("SYS_004", HttpStatus.GATEWAY_TIMEOUT, "Gateway Timeout");
 
     private final String code;
     private final HttpStatus status;

@@ -14,6 +14,8 @@ import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -27,6 +29,7 @@ import java.util.UUID;
  */
 @Component
 public class KycServiceAdapter implements KycGatewayPort {
+    private static final Logger log = LoggerFactory.getLogger(KycServiceAdapter.class);
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
@@ -56,12 +59,22 @@ public class KycServiceAdapter implements KycGatewayPort {
             HostedSession session = client.post().uri("/api/v1/internal/sessions/{kocId}", kocId)
                     .retrieve().body(HostedSession.class);
             if (session == null || (!"sandbox".equals(session.environment()) && !"live".equals(session.environment()))) {
-                throw new IllegalStateException("Invalid KYC session environment");
+                throw new KycGatewayException("Kết quả khởi tạo xác minh không hợp lệ. Vui lòng thử lại sau.", 502, "SYS_002");
             }
             String status = "sandbox".equals(session.environment()) ? "SANDBOX_" + session.status() : session.status();
             return new HostedSession(session.sessionId(), session.url(), session.environment(), status);
+        } catch (RestClientResponseException unavailable) {
+            int status = unavailable.getStatusCode().value();
+            // Never log the response body, which may contain provider details or a resume URL.
+            log.warn("Hosted KYC session request failed upstreamHttpStatus={} failureType={}",
+                    status, unavailable.getClass().getSimpleName());
+            if (status == 401) {
+                throw new KycGatewayException("Dịch vụ xác minh chưa kết nối được. Vui lòng thử lại sau.", 502, "SYS_002");
+            }
+            throw new KycGatewayException("Chưa khởi tạo được phiên KYC. Vui lòng thử lại sau.", status, null);
         } catch (RestClientException unavailable) {
-            throw new IllegalStateException("Chưa khởi tạo được phiên KYC. Vui lòng thử lại sau.");
+            log.warn("Hosted KYC session request failed failureType={}", unavailable.getClass().getSimpleName());
+            throw new KycGatewayException("Dịch vụ xác minh tạm thời không kết nối được. Vui lòng thử lại sau.", 502, "SYS_002");
         }
     }
 

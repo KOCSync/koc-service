@@ -93,6 +93,9 @@ public class GlobalExceptionHandler {
                 case 403 -> ErrorCode.KOC_002;
                 case 404 -> ErrorCode.KOC_001;
                 case 409 -> ErrorCode.KYC_001;
+                case 502 -> ErrorCode.SYS_002;
+                case 503 -> ErrorCode.SYS_003;
+                case 504 -> ErrorCode.SYS_004;
                 default -> ErrorCode.SYS_001;
             };
         };
