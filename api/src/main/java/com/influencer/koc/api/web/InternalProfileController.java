@@ -89,6 +89,23 @@ public class InternalProfileController {
     }
 
     /**
+     * Tóm tắt hồ sơ KOC theo id (mã + họ tên) cho bảng "Bài đã đăng" của Business
+     * ở content-service. Không lộ dữ liệu nhạy cảm.
+     */
+    @GetMapping("/koc-profiles/{id}/summary")
+    public Map<String, Object> summary(@PathVariable UUID id,
+                                       @RequestHeader(name = "X-Internal-Secret", required = false)
+                                       String secret) {
+        assertSecret(secret);
+        var profile = profiles.findById(id)
+                .orElseThrow(() -> new KocProfileNotFoundException(id.toString()));
+        return Map.of(
+                "kocId", profile.getId(),
+                "code", profile.getCode() == null ? "" : profile.getCode(),
+                "fullName", profile.getFullName() == null ? "" : profile.getFullName());
+    }
+
+    /**
      * Tra c&#x1B0;u KOC profile theo code (mã h&#x1ED3; s&#x1A1;).
      * Dùng cho campaign-service và các internal service khác.
      */
