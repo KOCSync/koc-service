@@ -18,7 +18,8 @@ public class SocialAccount {
         SELF_REPORTED,
         OAUTH_TIKTOK,
         OAUTH_FACEBOOK,
-        OAUTH_INSTAGRAM;
+        OAUTH_INSTAGRAM,
+        OAUTH_YOUTUBE;
 
         /** Platform → Source OAuth tương ứng — dùng cho cả OAuth + re-verify. */
         public static Source oauthSourceFor(PlatformType platform) {
@@ -26,6 +27,7 @@ public class SocialAccount {
                 case TIKTOK -> OAUTH_TIKTOK;
                 case FACEBOOK -> OAUTH_FACEBOOK;
                 case INSTAGRAM -> OAUTH_INSTAGRAM;
+                case YOUTUBE -> OAUTH_YOUTUBE;
                 default -> throw new IllegalArgumentException(
                         "Platform chưa hỗ trợ OAuth: " + platform);
             };
