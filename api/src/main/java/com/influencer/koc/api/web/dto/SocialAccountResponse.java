@@ -22,13 +22,17 @@ public record SocialAccountResponse(
         Instant statsFetchedAt,
         boolean needsReauth,
         Instant createdAt,
-        Instant updatedAt) {
+        Instant updatedAt,
+        String displayName,
+        String avatarUrl,
+        String openId) {
 
     public static SocialAccountResponse of(SocialAccount account) {
         return new SocialAccountResponse(
                 account.getId(), account.getKocId(), account.getPlatform(), account.getHandle(),
                 account.getFollowersCount(), account.getEngagementRate(), account.getSource(),
                 account.getVerifiedAt(), account.getFollowingCount(), account.getLikesCount(),
-                account.getVideoCount(), account.getStatsFetchedAt(), account.isNeedsReauth(), account.getCreatedAt(), account.getUpdatedAt());
+                account.getVideoCount(), account.getStatsFetchedAt(), account.isNeedsReauth(), account.getCreatedAt(), account.getUpdatedAt(),
+                account.getDisplayName(), account.getAvatarUrl(), account.getOpenId());
     }
 }

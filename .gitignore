@@ -25,6 +25,8 @@ service.err
 nbproject/
 
 # Local config / secrets
+client_secret*.json
+client-secret*.json
 .env
 .env.*
 !.env.example

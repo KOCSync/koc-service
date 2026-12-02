@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="20261202010000-enable-youtube-oauth" author="codex">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">SELECT count(*) FROM social_platforms WHERE code = 'YOUTUBE'</sqlCheck>
+        </preConditions>
+        <comment>Register YouTube OAuth and owned-video verification; preserve any existing administrator settings.</comment>
+        <sql>
+            INSERT INTO social_platforms (code, display_name, enabled, verification_supported, created_at, updated_at)
+            VALUES ('YOUTUBE', 'YouTube', true, true, now(), now());
+        </sql>
+        <rollback>
+            <sql>UPDATE social_platforms SET enabled = false, verification_supported = false, updated_at = now() WHERE code = 'YOUTUBE';</sql>
+        </rollback>
+    </changeSet>
+    <changeSet id="20261202010100-unique-youtube-channel" author="codex">
+        <preConditions onFail="MARK_RAN">
+            <not><indexExists indexName="uk_social_accounts_youtube_channel"/></not>
+        </preConditions>
+        <comment>A verified YouTube channel cannot be linked to multiple KOC accounts, including concurrent callbacks.</comment>
+        <sql>CREATE UNIQUE INDEX uk_social_accounts_youtube_channel ON social_accounts (open_id) WHERE platform = 'YOUTUBE' AND open_id IS NOT NULL;</sql>
+        <rollback><sql>DROP INDEX uk_social_accounts_youtube_channel;</sql></rollback>
+    </changeSet>
+</databaseChangeLog>

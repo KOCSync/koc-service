@@ -97,7 +97,7 @@ public class SocialOAuthService implements SocialOAuthUseCase {
 
         String state = UUID.randomUUID().toString();
         String codeVerifier = generateCodeVerifier();
-        String codeChallenge = generateCodeChallenge(codeVerifier);
+        String codeChallenge = generateCodeChallenge(codeVerifier, account.getPlatform());
         stateStore.save(state, kocId, socialAccountId, codeVerifier);
         return posting ? api.buildPostingAuthUrl(state, codeChallenge) : api.buildAuthUrl(state, codeChallenge);
     }
@@ -140,6 +140,11 @@ public class SocialOAuthService implements SocialOAuthUseCase {
                     || (account.getOpenId() != null && !account.getOpenId().equals(token.openId())))) {
                 throw new IllegalStateException("TikTok account identity mismatch");
             }
+            if (account.getPlatform() == PlatformType.YOUTUBE
+                    && (userInfo.openId() == null || userInfo.openId().isBlank()
+                    || (account.getOpenId() != null && !account.getOpenId().equals(userInfo.openId())))) {
+                throw new IllegalStateException("YouTube account identity mismatch");
+            }
         } catch (RuntimeException e) {
             // Lỗi gọi platform API — ghi audit rồi ném lại để API layer dịch response.
             auditLog.append(KocAuditLog.append(account.getKocId(),
@@ -155,7 +160,7 @@ public class SocialOAuthService implements SocialOAuthUseCase {
         // OAUTH_INSTAGRAM), verifiedAt = now (fix A1).
         account.applyOAuthData(
                 SocialAccount.Source.oauthSourceFor(account.getPlatform()),
-                userInfo.displayName(),
+                account.getPlatform() == PlatformType.YOUTUBE ? userInfo.openId() : userInfo.displayName(),
                 userInfo.followerCount(),
                 userInfo.engagementRate(),
                 clock.instant());
@@ -163,6 +168,11 @@ public class SocialOAuthService implements SocialOAuthUseCase {
             account.setPlatformIdentity(token.openId(), userInfo.unionId(),
                     userInfo.avatarUrl(), userInfo.displayName());
             account.setPlatformStats(userInfo.followingCount(), userInfo.likesCount(), userInfo.videoCount(), clock.instant());
+            account.setNeedsReauth(false);
+        }
+        if (account.getPlatform() == PlatformType.YOUTUBE) {
+            account.setPlatformIdentity(userInfo.openId(), null, userInfo.avatarUrl(), userInfo.displayName());
+            account.setPlatformStats(null, null, userInfo.videoCount(), clock.instant());
             account.setNeedsReauth(false);
         }
 
@@ -199,13 +209,15 @@ public class SocialOAuthService implements SocialOAuthUseCase {
     }
 
     /**
-     * PKCE code_challenge = HEX(SHA-256(code_verifier)) — TikTok Desktop dùng hex encoding,
-     * KHÔNG phải base64url chuẩn RFC 7636 (docs TikTok Login Kit Desktop).
+     * Google uses RFC 7636 base64url S256. Preserve the existing TikTok hex encoding.
      */
-    private String generateCodeChallenge(String codeVerifier) {
+    private String generateCodeChallenge(String codeVerifier, PlatformType platform) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             byte[] hash = digest.digest(codeVerifier.getBytes(StandardCharsets.US_ASCII));
+            if (platform == PlatformType.YOUTUBE) {
+                return Base64.getUrlEncoder().withoutPadding().encodeToString(hash);
+            }
             return java.util.HexFormat.of().formatHex(hash);
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("SHA-256 không khả dụng", e);
