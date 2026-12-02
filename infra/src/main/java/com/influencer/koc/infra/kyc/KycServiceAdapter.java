@@ -51,6 +51,21 @@ public class KycServiceAdapter implements KycGatewayPort {
     }
 
     @Override
+    public HostedSession startSession(UUID kocId) {
+        try {
+            HostedSession session = client.post().uri("/api/v1/internal/sessions/{kocId}", kocId)
+                    .retrieve().body(HostedSession.class);
+            if (session == null || (!"sandbox".equals(session.environment()) && !"live".equals(session.environment()))) {
+                throw new IllegalStateException("Invalid KYC session environment");
+            }
+            String status = "sandbox".equals(session.environment()) ? "SANDBOX_" + session.status() : session.status();
+            return new HostedSession(session.sessionId(), session.url(), session.environment(), status);
+        } catch (RestClientException unavailable) {
+            throw new IllegalStateException("Chưa khởi tạo được phiên KYC. Vui lòng thử lại sau.");
+        }
+    }
+
+    @Override
     public Optional<KycRecord> getRecord(UUID kocId) {
         try {
             String body = client.get()

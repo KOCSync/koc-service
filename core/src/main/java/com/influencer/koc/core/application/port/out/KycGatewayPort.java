@@ -22,6 +22,12 @@ public interface KycGatewayPort {
 
     Optional<KycRecord> getRecord(UUID kocId);
 
+    record HostedSession(String sessionId, String url, String environment, String status) {}
+
+    default HostedSession startSession(UUID kocId) {
+        throw new IllegalStateException("Hosted KYC is not configured");
+    }
+
     /** Forward verify (multipart 3 ảnh) sang kyc-service — trả record đã chốt. */
     KycRecord verify(UUID kocId, UUID userId, byte[] frontImage, byte[] backImage,
                      byte[] selfieImage);

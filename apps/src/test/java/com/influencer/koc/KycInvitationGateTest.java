@@ -41,6 +41,13 @@ class KycInvitationGateTest {
         account.markVerified(now);
         assertThat(controller.eligibility(profile.getId(), "test-secret")).containsEntry("eligibleForInvitation", true);
 
+        for (String status : List.of("NOT_STARTED", "IN_PROGRESS", "IN_REVIEW", "DECLINED", "SANDBOX_APPROVED")) {
+            when(kyc.getRecord(profile.getId())).thenReturn(Optional.of(new KycGatewayPort.KycRecord(status, null, null)));
+            assertThat(controller.eligibility(profile.getId(), "test-secret"))
+                    .as("KYC state %s must not grant invitations", status)
+                    .containsEntry("eligibleForInvitation", false);
+        }
+
         when(kyc.getRecord(profile.getId())).thenReturn(Optional.of(new KycGatewayPort.KycRecord("EXPIRED", null, null)));
         assertThat(controller.eligibility(profile.getId(), "test-secret")).containsEntry("eligibleForInvitation", false);
         when(kyc.getRecord(profile.getId())).thenThrow(new IllegalStateException("unavailable"));

@@ -5,6 +5,8 @@ import com.influencer.koc.api.web.dto.KycStatusResponse;
 import com.influencer.koc.core.application.port.in.GetKycQuery;
 import com.influencer.koc.core.application.port.in.KycStatusView;
 import com.influencer.koc.core.application.port.in.ManageKycSessionUseCase;
+import com.influencer.koc.core.application.port.in.GetKocProfileQuery;
+import com.influencer.koc.core.application.port.out.KycGatewayPort;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -26,13 +28,24 @@ import java.io.IOException;
 @RestController
 @RequestMapping("/api/v1/koc-profiles/kyc")
 public class KycController {
+    private final GetKocProfileQuery profiles;
+    private final KycGatewayPort gateway;
 
     private final ManageKycSessionUseCase manageUseCase;
     private final GetKycQuery getQuery;
 
-    public KycController(ManageKycSessionUseCase manageUseCase, GetKycQuery getQuery) {
+    public KycController(ManageKycSessionUseCase manageUseCase, GetKycQuery getQuery,
+                          GetKocProfileQuery profiles, KycGatewayPort gateway) {
         this.manageUseCase = manageUseCase;
         this.getQuery = getQuery;
+        this.profiles = profiles;
+        this.gateway = gateway;
+    }
+
+    @PostMapping("/session")
+    @PreAuthorize("hasRole('KOC')")
+    public KycGatewayPort.HostedSession start(@AuthenticationPrincipal Jwt jwt) {
+        return gateway.startSession(profiles.getMine(TokenRoles.userId(jwt)).getId());
     }
 
     @PostMapping("/verify")
