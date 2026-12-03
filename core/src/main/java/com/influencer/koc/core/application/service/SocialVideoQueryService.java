@@ -94,8 +94,14 @@ public class SocialVideoQueryService implements GetSocialVideoQuery {
             if (account.getOauthRefreshEncrypted() == null) {
                 throw new SocialVerificationException("TOKEN_EXPIRED_NO_REFRESH");
             }
-            PlatformApiPort.PlatformToken refreshed = api.refreshAccessToken(
-                    tokenCipher.decrypt(account.getOauthRefreshEncrypted()));
+            PlatformApiPort.PlatformToken refreshed;
+            try {
+                refreshed = api.refreshAccessToken(tokenCipher.decrypt(account.getOauthRefreshEncrypted()));
+            } catch (com.influencer.koc.core.domain.exception.SocialReauthorizationException
+                     | com.influencer.koc.core.domain.exception.SocialScopeException e) {
+                accounts.markNeedsReauthIfRefreshMatches(account.getId(), account.getOauthRefreshEncrypted());
+                throw e;
+            }
             account.storeOAuthTokens(
                     tokenCipher.encrypt(refreshed.accessToken()),
                     refreshed.refreshToken() == null ? null : tokenCipher.encrypt(refreshed.refreshToken()),
@@ -105,7 +111,14 @@ public class SocialVideoQueryService implements GetSocialVideoQuery {
             accessToken = refreshed.accessToken();
         }
 
-        PlatformApiPort.PlatformVideoInfo info = api.fetchVideoInfo(accessToken, vid);
+        PlatformApiPort.PlatformVideoInfo info;
+        try {
+            info = api.fetchVideoInfo(accessToken, vid);
+        } catch (com.influencer.koc.core.domain.exception.SocialReauthorizationException
+                 | com.influencer.koc.core.domain.exception.SocialScopeException e) {
+            accounts.markNeedsReauthIfRefreshMatches(account.getId(), account.getOauthRefreshEncrypted());
+            throw e;
+        }
         return new VideoInfo(kocId, platform.name(), vid, true, info.exists(), info.title(),
                 info.description(), info.hashtags(), null,
                 info.viewCount(), info.likeCount(), info.commentCount(), info.shareCount());

@@ -74,6 +74,25 @@ public class InternalSocialController {
         return body;
     }
 
+    @org.springframework.web.bind.annotation.ExceptionHandler({
+            com.influencer.koc.core.domain.exception.SocialReauthorizationException.class,
+            com.influencer.koc.core.domain.exception.SocialScopeException.class})
+    public org.springframework.http.ResponseEntity<?> authorizationFailure(RuntimeException ex) {
+        String reason = ex instanceof com.influencer.koc.core.domain.exception.SocialScopeException
+                ? "PERMISSION_REQUIRED" : "REAUTH_REQUIRED";
+        return org.springframework.http.ResponseEntity.unprocessableEntity()
+                .header("X-Social-Error", reason).header("Cache-Control", "no-store")
+                .body(Map.of("code", reason, "message", ex.getMessage()));
+    }
+
+    @org.springframework.web.bind.annotation.ExceptionHandler(
+            com.influencer.koc.core.domain.exception.YouTubeAuthorizationException.class)
+    public org.springframework.http.ResponseEntity<?> youtubeFailure(
+            com.influencer.koc.core.domain.exception.YouTubeAuthorizationException ex) {
+        return org.springframework.http.ResponseEntity.status(502).header("X-Social-Error", ex.code())
+                .header("Cache-Control", "no-store").body(Map.of("code", ex.code(), "message", ex.publicMessage()));
+    }
+
     /** So sánh không theo thời gian (constant-time) để không dò được secret qua timing. */
     private void assertSecret(String secret) {
         if (secret == null
