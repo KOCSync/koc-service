@@ -194,6 +194,23 @@ class SocialVideoQueryServiceTest {
                 .isInstanceOf(BadRequestException.class);
     }
 
+    @Test
+    void youtubeAuthorizationFailuresRequireReauthorizationWithoutClearingStoredTokens() {
+        for (RuntimeException error : List.of(
+                new com.influencer.koc.core.domain.exception.SocialReauthorizationException("YouTube"),
+                new com.influencer.koc.core.domain.exception.SocialScopeException("YouTube"))) {
+            accounts.rows.clear();
+            SocialAccount account = givenAccount(PlatformType.YOUTUBE, "enc:access", "enc:refresh", NOW.plusSeconds(3600));
+            FakePlatformApi youtube = new FakePlatformApi(PlatformType.YOUTUBE);
+            youtube.failure = error;
+            var subject = new SocialVideoQueryService(accounts, Map.of(PlatformType.YOUTUBE, youtube), cipher, Clock.fixed(NOW, ZoneOffset.UTC));
+            assertThatThrownBy(() -> subject.getVideo(KOC_ID, PlatformType.YOUTUBE, "abcdefghijk")).isSameAs(error);
+            assertThat(account.isNeedsReauth()).isTrue();
+            assertThat(account.getOauthTokenEncrypted()).isEqualTo("enc:access");
+            assertThat(account.getOauthRefreshEncrypted()).isEqualTo("enc:refresh");
+        }
+    }
+
     // ===== fakes =====
 
     private static final class FakeAccounts implements SocialAccountRepositoryPort {
@@ -224,6 +241,7 @@ class SocialVideoQueryServiceTest {
         PlatformToken refreshResult;
         PlatformVideoInfo videoResult;
         String lastFetchedAccessToken;
+        RuntimeException failure;
 
         FakePlatformApi(PlatformType platformType) {
             this.platformType = platformType;
@@ -236,6 +254,7 @@ class SocialVideoQueryServiceTest {
 
         @Override public PlatformUserInfo fetchUserInfo(String accessToken) { return null; }
         @Override public PlatformVideoInfo fetchVideoInfo(String accessToken, String videoId) {
+            if (failure != null) throw failure;
             lastFetchedAccessToken = accessToken;
             return videoResult;
         }
