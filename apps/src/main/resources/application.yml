@@ -87,6 +87,12 @@ app:
     base-url: ${CONTENT_BASE_URL:http://localhost:8090}
     internal-secret: ${CONTENT_INTERNAL_SECRET:}
   # Re-verify dinh ky (A4) — 6h/lan (cron: phut 0, moi 6 gio).
+  youtube:
+    publishing-enabled: ${YOUTUBE_PUBLISHING_ENABLED:false}
+    project-key: ${YOUTUBE_PROJECT_KEY:}
+    upload-daily-limit: ${YOUTUBE_UPLOAD_DAILY_LIMIT:90}
+    koc-upload-daily-limit: ${YOUTUBE_KOC_UPLOAD_DAILY_LIMIT:10}
+    read-daily-limit: ${YOUTUBE_READ_DAILY_LIMIT:9000}
   oauth:
     reverify-cron: ${OAUTH_REVERIFY_CRON:0 0 */6 * * *}
     # Frontend URL de redirect callback OAuth ve (popup thong bao).

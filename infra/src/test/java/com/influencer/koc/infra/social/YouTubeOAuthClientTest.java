@@ -32,6 +32,18 @@ class YouTubeOAuthClientTest {
         assertThat(config.toString()).doesNotContain("secret-marker");
     }
 
+    @Test void requestsUploadAndAnalyticsOnlyForExplicitPostingConsent() {
+        var url=client.buildPostingAuthUrl("state","challenge");
+        assertThat(url).contains("youtube.upload","yt-analytics.readonly","youtube.readonly","include_granted_scopes=true");
+        assertThat(client.buildAuthUrl("state","challenge")).doesNotContain("youtube.upload","yt-analytics.readonly");
+    }
+
+    @Test void preservesTheActualGrantedScopesFromGoogleTokenResponse() {
+        server.expect(requestTo("https://oauth2.googleapis.com/token"))
+                .andRespond(withSuccess("{\"access_token\":\"access\",\"expires_in\":3600,\"scope\":\"https://www.googleapis.com/auth/youtube.readonly\"}",MediaType.APPLICATION_JSON));
+        assertThat(client.exchangeCode("code","verifier").scopes()).isEqualTo("https://www.googleapis.com/auth/youtube.readonly");
+    }
+
     @Test void exchangesFormEncodedCodeWithSameCallbackAndVerifier() {
         server.expect(requestTo("https://oauth2.googleapis.com/token"))
                 .andExpect(method(HttpMethod.POST))

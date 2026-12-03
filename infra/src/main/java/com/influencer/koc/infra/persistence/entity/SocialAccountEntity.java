@@ -91,6 +91,8 @@ public class SocialAccountEntity {
     private LocalDateTime statsFetchedAt;
     @Column(name = "needs_reauth", nullable = false)
     private boolean needsReauth;
+    @Column(name = "oauth_granted_scopes", length = 2048)
+    private String oauthGrantedScopes;
 
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
@@ -123,6 +125,7 @@ public class SocialAccountEntity {
         entity.videoCount = account.getVideoCount();
         entity.statsFetchedAt = toLocal(account.getStatsFetchedAt());
         entity.needsReauth = account.isNeedsReauth();
+        entity.oauthGrantedScopes = account.getOauthGrantedScopes();
         entity.createdAt = toLocal(account.getCreatedAt());
         entity.updatedAt = toLocal(account.getUpdatedAt());
         return entity;
@@ -147,6 +150,7 @@ public class SocialAccountEntity {
         this.videoCount = account.getVideoCount();
         this.statsFetchedAt = toLocal(account.getStatsFetchedAt());
         this.needsReauth = account.isNeedsReauth();
+        this.oauthGrantedScopes = account.getOauthGrantedScopes();
         this.updatedAt = toLocal(account.getUpdatedAt());
     }
 
@@ -161,6 +165,7 @@ public class SocialAccountEntity {
         account.setPlatformStats(followingCount, likesCount, videoCount,
                 statsFetchedAt == null ? null : statsFetchedAt.toInstant(ZoneOffset.UTC));
         account.setNeedsReauth(needsReauth);
+        account.storeGrantedScopes(oauthGrantedScopes);
         return account;
     }
 

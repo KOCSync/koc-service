@@ -160,6 +160,13 @@ public class UseCaseConfig {
                 posting, tokenCipher, clock);
     }
 
+    @Bean
+    com.influencer.koc.core.application.service.YouTubePublishingService youTubePublishingService(
+            SocialAccountRepositoryPort accounts, KycGatewayPort kyc, TokenCipherPort cipher,
+            ReverifyService refresh, com.influencer.koc.core.application.port.out.YouTubePublishingPort provider, Clock clock) {
+        return new com.influencer.koc.core.application.service.YouTubePublishingService(accounts, kyc, cipher, refresh, provider, clock);
+    }
+
     /** Map&lt;PlatformType, adapter&gt; cho dispatch — platform trùng → fail-fast. */
     private static Map<PlatformType, PlatformApiPort> platformRegistry(List<PlatformApiPort> clients) {
         return clients.stream().collect(java.util.stream.Collectors.toUnmodifiableMap(
