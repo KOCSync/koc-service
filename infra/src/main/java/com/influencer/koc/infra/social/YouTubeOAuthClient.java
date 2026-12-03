@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.influencer.koc.core.application.port.out.PlatformApiPort;
 import com.influencer.koc.core.domain.exception.SocialReauthorizationException;
 import com.influencer.koc.core.domain.exception.SocialScopeException;
+import com.influencer.koc.core.domain.exception.YouTubeAuthorizationException;
 import com.influencer.koc.core.domain.model.PlatformType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -26,15 +27,21 @@ public class YouTubeOAuthClient implements PlatformApiPort {
     private static final String CHANNEL_URL = "https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics&mine=true";
     private final YouTubeOAuthProperties properties;
     private final RestClient client;
+    private final YouTubeQuotaBudget budget;
 
     @Autowired
-    public YouTubeOAuthClient(YouTubeOAuthProperties properties) {
-        this(properties, createClient());
+    public YouTubeOAuthClient(YouTubeOAuthProperties properties, YouTubeQuotaBudget budget) {
+        this(properties, createClient(), budget);
     }
 
     YouTubeOAuthClient(YouTubeOAuthProperties properties, RestClient client) {
+        this(properties, client, null);
+    }
+
+    YouTubeOAuthClient(YouTubeOAuthProperties properties, RestClient client, YouTubeQuotaBudget budget) {
         this.properties = properties;
         this.client = client;
+        this.budget = budget;
     }
 
     private static RestClient createClient() {
@@ -48,12 +55,23 @@ public class YouTubeOAuthClient implements PlatformApiPort {
 
     @Override
     public String buildAuthUrl(String state, String codeChallenge) {
+        return authorizationUrl(state, codeChallenge, false);
+    }
+
+    @Override
+    public String buildPostingAuthUrl(String state, String codeChallenge) {
+        return authorizationUrl(state, codeChallenge, true);
+    }
+
+    private String authorizationUrl(String state, String codeChallenge, boolean posting) {
         requireConfigured();
         return UriComponentsBuilder.fromUriString("https://accounts.google.com/o/oauth2/v2/auth")
                 .queryParam("client_id", properties.clientId())
                 .queryParam("redirect_uri", properties.redirectUri())
                 .queryParam("response_type", "code")
-                .queryParam("scope", "https://www.googleapis.com/auth/youtube.readonly")
+                .queryParam("scope", "https://www.googleapis.com/auth/youtube.readonly"
+                        + (posting ? " https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/yt-analytics.readonly" : ""))
+                .queryParam("include_granted_scopes", "true")
                 .queryParam("access_type", "offline")
                 .queryParam("prompt", "consent")
                 .queryParam("state", state)
@@ -93,6 +111,9 @@ public class YouTubeOAuthClient implements PlatformApiPort {
             if ("refresh_token".equals(grant) && body != null && "invalid_grant".equals(body.path("error").asText())) {
                 throw new SocialReauthorizationException("YouTube");
             }
+            if (body != null && "invalid_grant".equals(body.path("error").asText())) {
+                throw new YouTubeAuthorizationException("token", "YOUTUBE_AUTH_EXPIRED", "Phiên cấp quyền Google đã hết hạn hoặc đã được sử dụng. Vui lòng xác thực lại.");
+            }
             throw failure("token", e.getStatusCode().value());
         } catch (RestClientException e) {
             throw failure("token", null);
@@ -100,13 +121,15 @@ public class YouTubeOAuthClient implements PlatformApiPort {
         String access = text(response, "access_token");
         Long expiry = count(response, "expires_in");
         if (access == null || expiry == null || expiry <= 0) throw failure("token response", null);
-        return new PlatformToken(access, text(response, "refresh_token"), expiry);
+        return new PlatformToken(access, text(response, "refresh_token"), expiry, null, text(response, "scope"));
     }
 
     @Override
     public PlatformUserInfo fetchUserInfo(String accessToken) {
         JsonNode items = get(CHANNEL_URL, accessToken).path("items");
         // Never silently choose one channel from an ambiguous response.
+        if (items.isArray() && items.isEmpty()) throw new YouTubeAuthorizationException("channel selection", "YOUTUBE_NO_CHANNEL",
+                "Tài khoản Google này chưa có kênh YouTube. Hãy tạo hoặc chọn đúng kênh rồi xác thực lại.");
         if (!items.isArray() || items.size() != 1) throw failure("channel selection", null);
         JsonNode channel = items.get(0);
         String id = text(channel, "id");
@@ -145,6 +168,7 @@ public class YouTubeOAuthClient implements PlatformApiPort {
     }
 
     private JsonNode get(String url, String token) {
+        if (budget != null) budget.take("DATA");
         try {
             JsonNode response = client.get().uri(url).headers(h -> h.setBearerAuth(token)).retrieve().body(JsonNode.class);
             if (response == null) throw failure("empty response", null);
@@ -153,6 +177,14 @@ public class YouTubeOAuthClient implements PlatformApiPort {
             if (e.getStatusCode().value() == 401) throw new SocialReauthorizationException("YouTube");
             JsonNode body = null;
             try { body = e.getResponseBodyAs(JsonNode.class); } catch (RuntimeException ignored) { }
+            String reason = body == null ? "" : body.path("error").path("errors").path(0).path("reason").asText();
+            if (java.util.Set.of("quotaExceeded", "dailyLimitExceeded").contains(reason) && budget != null) {
+                budget.block("DATA");
+                throw new com.influencer.koc.core.application.port.out.YouTubePublishingPort.Failure("QUOTA_DATA", budget.resetAt());
+            }
+            if ("accessNotConfigured".equals(reason) || (body != null && "SERVICE_DISABLED".equals(body.path("error").path("details").path(0).path("reason").asText()))) {
+                throw new YouTubeAuthorizationException("data", "YOUTUBE_API_DISABLED", "YouTube Data API chưa được bật cho ứng dụng. Vui lòng liên hệ quản trị viên.");
+            }
             if (body != null && "ACCESS_TOKEN_SCOPE_INSUFFICIENT".equals(
                     body.path("error").path("details").path(0).path("reason").asText())) {
                 throw new SocialScopeException("YouTube");
@@ -173,7 +205,7 @@ public class YouTubeOAuthClient implements PlatformApiPort {
 
     private static IllegalStateException failure(String operation, Integer status) {
         log.warn("YouTube {} failed; HTTP status {}", operation, status);
-        return new IllegalStateException("YouTube request failed (" + operation + ")");
+        return new YouTubeAuthorizationException(operation, "YOUTUBE_REQUEST_FAILED", "Chưa lấy được thông tin kênh YouTube. Vui lòng thử lại hoặc liên hệ hỗ trợ.");
     }
 
     private static String text(JsonNode node, String field) {

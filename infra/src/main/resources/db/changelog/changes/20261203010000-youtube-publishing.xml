@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+ xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+ xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+ <changeSet id="20261203010000-youtube-granted-scopes" author="codex">
+  <preConditions onFail="MARK_RAN"><not><columnExists tableName="social_accounts" columnName="oauth_granted_scopes"/></not></preConditions>
+  <sql>ALTER TABLE social_accounts ADD COLUMN oauth_granted_scopes varchar(2048);</sql>
+  <rollback><sql>ALTER TABLE social_accounts DROP COLUMN oauth_granted_scopes;</sql></rollback>
+ </changeSet>
+ <changeSet id="20261203010001-youtube-project-quota" author="codex">
+  <preConditions onFail="MARK_RAN"><not><tableExists tableName="youtube_quota_days"/></not></preConditions>
+  <sql>
+   CREATE TABLE youtube_quota_days (
+    project_key varchar(128) NOT NULL,
+    quota_day date NOT NULL,
+    bucket varchar(16) NOT NULL CHECK (bucket IN ('UPLOAD','DATA','ANALYTICS')),
+    used integer NOT NULL DEFAULT 0 CHECK (used &gt;= 0),
+    blocked boolean NOT NULL DEFAULT false,
+    PRIMARY KEY (project_key, quota_day, bucket)
+   );
+  </sql>
+  <rollback><sql>DROP TABLE youtube_quota_days;</sql></rollback>
+ </changeSet>
+ <changeSet id="20261203010002-youtube-koc-quota" author="codex">
+  <preConditions onFail="MARK_RAN"><not><tableExists tableName="youtube_koc_upload_days"/></not></preConditions>
+  <sql>
+   CREATE TABLE youtube_koc_upload_days (
+    project_key varchar(128) NOT NULL, quota_day date NOT NULL, koc_id uuid NOT NULL,
+    used integer NOT NULL DEFAULT 0 CHECK (used &gt;= 0), PRIMARY KEY(project_key,quota_day,koc_id)
+   );
+  </sql>
+  <rollback><sql>DROP TABLE youtube_koc_upload_days;</sql></rollback>
+ </changeSet>
+</databaseChangeLog>

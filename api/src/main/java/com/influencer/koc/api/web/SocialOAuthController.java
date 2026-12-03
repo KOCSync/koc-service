@@ -6,6 +6,7 @@ import com.influencer.koc.core.application.port.in.SocialOAuthUseCase;
 import com.influencer.koc.core.domain.exception.BadRequestException;
 import com.influencer.koc.core.domain.exception.OperationNotPermittedException;
 import com.influencer.koc.core.domain.exception.SocialScopeException;
+import com.influencer.koc.core.domain.exception.YouTubeAuthorizationException;
 import com.influencer.koc.core.domain.model.SocialAccount;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
@@ -27,6 +28,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/social-accounts/oauth")
 public class SocialOAuthController {
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(SocialOAuthController.class);
 
     private final SocialOAuthUseCase oauthUseCase;
     private final GetKocProfileQuery kocProfileQuery;
@@ -80,11 +82,25 @@ public class SocialOAuthController {
             return ResponseEntity.status(HttpStatus.FOUND)
                     .location(URI.create(redirect))
                     .build();
+        } catch (YouTubeAuthorizationException e) {
+            log.warn("YouTube authorization rejected code={}", e.code());
+            return oauthError(e.code(), e.publicMessage());
+        } catch (com.influencer.koc.core.application.port.out.YouTubePublishingPort.Failure e) {
+            log.warn("YouTube authorization rejected code={}", e.code());
+            return oauthError(e.code(), e.code().startsWith("QUOTA_") ? "Đã hết lượt API YouTube hôm nay. Vui lòng thử lại sau khi hạn mức đặt lại."
+                    : "Chưa thể cấp quyền YouTube. Vui lòng thử lại.");
         } catch (SocialScopeException | OperationNotPermittedException e) {
             String redirect = frontendUrl + "/koc/onboarding?oauth_status=error&message="
                     + java.net.URLEncoder.encode(e.getMessage(), java.nio.charset.StandardCharsets.UTF_8);
             return ResponseEntity.status(HttpStatus.FOUND).location(URI.create(redirect)).build();
         } catch (Exception e) {
+            // Do not log the exception/stack: HTTP exceptions can contain tokens or callback URLs.
+            Throwable cause=e; String sqlState=null;
+            for(int depth=0;depth<8 && cause!=null;depth++,cause=cause.getCause()) {
+                if(cause instanceof java.sql.SQLException sql) sqlState=sql.getSQLState();
+            }
+            log.warn("Social authorization failed type={} sqlState={}",e.getClass().getSimpleName(),sqlState);
+            if("23505".equals(sqlState)) return oauthError("OAUTH_DUPLICATE_ACCOUNT", "Kênh hoặc tài khoản này đã được liên kết. Vui lòng kiểm tra tài khoản KOC đang sở hữu kênh.");
             String redirect = frontendUrl + "/koc/onboarding"
                     + "?oauth_status=error"
                     + "&message=Khong%20the%20xac%20minh%20tai%20khoan.%20Vui%20long%20thu%20lai.";
@@ -92,5 +108,11 @@ public class SocialOAuthController {
                     .location(URI.create(redirect))
                     .build();
         }
+    }
+
+    private ResponseEntity<Void> oauthError(String code,String message) {
+        String redirect=frontendUrl+"/koc/onboarding?oauth_status=error&error_code="+code+"&message="
+                +java.net.URLEncoder.encode(message,java.nio.charset.StandardCharsets.UTF_8);
+        return ResponseEntity.status(HttpStatus.FOUND).location(URI.create(redirect)).build();
     }
 }

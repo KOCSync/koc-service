@@ -1,6 +1,6 @@
 # YouTube account linking
 
-Google Web client, YouTube Data API v3 and `youtube.readonly` scope. No upload permission is requested. The shared callback is `https://api-ko-sync.io.vn/koc/api/v1/social-accounts/oauth/callback`.
+Google Web client and YouTube Data API v3 use `youtube.readonly` for ordinary linking. Explicit posting authorization additionally requests `youtube.upload` and `yt-analytics.readonly`; enable YouTube Analytics API in the same Google project and include these scopes in the consent configuration. Existing linked users must grant the additional permissions before publishing. The shared callback is `https://api-ko-sync.io.vn/koc/api/v1/social-accounts/oauth/callback`.
 
 The existing authenticated authorize-url endpoint resolves account ownership and requires real KYC APPROVED. The callback consumes the single-use state, rechecks ownership/KYC, exchanges the code with PKCE S256, reads `channels.list?mine=true` and saves encrypted tokens. Sandbox KYC cannot authorize this flow. The selected channel ID is persisted in `open_id` and as the canonical handle; title/avatar are separate display fields. A partial unique index on YouTube `open_id` prevents multiple KOCs linking the same channel, including concurrent callbacks. Reauthorization cannot change the linked channel. Unlink and link again to intentionally select another channel. Multiple-channel responses are rejected rather than guessed.
 

@@ -25,7 +25,9 @@ public record SocialAccountResponse(
         Instant updatedAt,
         String displayName,
         String avatarUrl,
-        String openId) {
+        String openId,
+        boolean youtubeUploadAuthorized,
+        boolean youtubeAnalyticsAuthorized) {
 
     public static SocialAccountResponse of(SocialAccount account) {
         return new SocialAccountResponse(
@@ -33,6 +35,8 @@ public record SocialAccountResponse(
                 account.getFollowersCount(), account.getEngagementRate(), account.getSource(),
                 account.getVerifiedAt(), account.getFollowingCount(), account.getLikesCount(),
                 account.getVideoCount(), account.getStatsFetchedAt(), account.isNeedsReauth(), account.getCreatedAt(), account.getUpdatedAt(),
-                account.getDisplayName(), account.getAvatarUrl(), account.getOpenId());
+                account.getDisplayName(), account.getAvatarUrl(), account.getOpenId(),
+                account.hasScope("https://www.googleapis.com/auth/youtube.upload"),
+                account.hasScope("https://www.googleapis.com/auth/yt-analytics.readonly"));
     }
 }

@@ -103,6 +103,7 @@ public class ReverifyService implements ReverifyUseCase {
                     refreshed.expiresInSeconds() == null ? null : now.plusSeconds(refreshed.expiresInSeconds()),
                     now);
             accessToken = refreshed.accessToken();
+            account.storeGrantedScopes(refreshed.scopes());
         }
 
         PlatformApiPort.PlatformUserInfo userInfo;

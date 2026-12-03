@@ -55,6 +55,16 @@ public class SocialAccount {
     private Long videoCount;
     private Instant statsFetchedAt;
     private boolean needsReauth;
+    private String oauthGrantedScopes;
+
+    public String getOauthGrantedScopes() { return oauthGrantedScopes; }
+    public void storeGrantedScopes(String scopes) {
+        if (scopes != null) oauthGrantedScopes = scopes.trim();
+    }
+    public boolean hasScope(String scope) {
+        return oauthGrantedScopes != null && java.util.Arrays.stream(oauthGrantedScopes.split("\\s+"))
+                .anyMatch(scope::equals);
+    }
     private final Instant createdAt;
     private Instant updatedAt;
 

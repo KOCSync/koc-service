@@ -50,10 +50,14 @@ public interface PlatformApiPort {
                      Long likeCount, Long commentCount, Long shareCount, Long viewCount) { }
 
     /** Token trả về từ token endpoint — refreshToken/expiresInSeconds có thể null. */
-    record PlatformToken(String accessToken, String refreshToken, Long expiresInSeconds, String openId) {
-        public PlatformToken(String accessToken, String refreshToken, Long expiresInSeconds) {
-            this(accessToken, refreshToken, expiresInSeconds, null);
+    record PlatformToken(String accessToken, String refreshToken, Long expiresInSeconds, String openId, String scopes) {
+        public PlatformToken(String accessToken, String refreshToken, Long expiresInSeconds, String openId) {
+            this(accessToken, refreshToken, expiresInSeconds, openId, null);
         }
+        public PlatformToken(String accessToken, String refreshToken, Long expiresInSeconds) {
+            this(accessToken, refreshToken, expiresInSeconds, null, null);
+        }
+        @Override public String toString() { return "PlatformToken[credentials=redacted]"; }
     }
 
     /** followerCount/likesCount null khi platform không trả (Facebook User Token). */

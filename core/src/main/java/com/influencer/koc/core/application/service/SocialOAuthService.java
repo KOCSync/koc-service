@@ -84,8 +84,8 @@ public class SocialOAuthService implements SocialOAuthUseCase {
         if (!account.getKocId().equals(kocId)) {
             throw new OperationNotPermittedException("Bạn không sở hữu tài khoản MXH này");
         }
-        if (posting && account.getPlatform() != PlatformType.TIKTOK) {
-            throw new BadRequestException("Chỉ hỗ trợ đăng TikTok trực tiếp cho tài khoản TikTok");
+        if (posting && account.getPlatform() != PlatformType.TIKTOK && account.getPlatform() != PlatformType.YOUTUBE) {
+            throw new BadRequestException("Chỉ hỗ trợ cấp quyền đăng cho TikTok và YouTube");
         }
         requireEnabled(account.getPlatform());
         KycFacadeService.requireApproved(kycGateway, kocId);
@@ -171,6 +171,7 @@ public class SocialOAuthService implements SocialOAuthUseCase {
             account.setNeedsReauth(false);
         }
         if (account.getPlatform() == PlatformType.YOUTUBE) {
+            account.storeGrantedScopes(token.scopes());
             account.setPlatformIdentity(userInfo.openId(), null, userInfo.avatarUrl(), userInfo.displayName());
             account.setPlatformStats(null, null, userInfo.videoCount(), clock.instant());
             account.setNeedsReauth(false);
