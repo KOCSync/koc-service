@@ -110,6 +110,12 @@ public class KocController {
         return getQuery.getCodeById(id).map(code -> Map.of("code", code)).orElseGet(Map::of);
     }
 
+    @GetMapping("/by-code/{code}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MODERATOR')")
+    public Map<String, UUID> getIdByCode(@PathVariable String code) {
+        return Map.of("id", getQuery.getIdByCode(code));
+    }
+
     @DeleteMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
