@@ -13,6 +13,8 @@ public interface GetKocProfileQuery {
 
     Optional<String> getCodeById(UUID id);
 
+    UUID getIdByCode(String code);
+
     KocProfile getMine(UUID userId);
 
     /** Search 2 giai đoạn: prefilter social (nếu có) -> filter hồ sơ (giống logic cũ). */
