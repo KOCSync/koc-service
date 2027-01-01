@@ -1,5 +1,8 @@
 dependencies {
     testImplementation 'org.mockito:mockito-core'
+    // Test dữ liệu request đầu vào: @WebMvcTest + JWT giả (spring-security-test)
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'org.springframework.security:spring-security-test'
     api project(':core')
 
     implementation 'org.springframework.boot:spring-boot-starter-web'
