@@ -27,6 +27,7 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.server.ResponseStatusException;
@@ -78,6 +79,12 @@ public class GlobalExceptionHandler {
             MultipartException.class})
     public ResponseEntity<ErrorResponse> handleMalformed(Exception ex, HttpServletRequest request) {
         return build(ErrorCode.REQ_002, "Malformed request: " + request.getRequestURI(), null);
+    }
+
+    /** Lớp con của MultipartException — tách riêng để client biết lỗi do file quá lớn. */
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ErrorResponse> handleMaxUpload(MaxUploadSizeExceededException ex) {
+        return build(ErrorCode.REQ_008, "File tải lên vượt quá dung lượng cho phép", null);
     }
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)

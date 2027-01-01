@@ -26,6 +26,8 @@ public enum ErrorCode {
     REQ_006("REQ_006", HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Unsupported Media Type"),
     /** Đường dẫn không tồn tại. */
     REQ_007("REQ_007", HttpStatus.NOT_FOUND, "Not Found"),
+    /** File upload vượt giới hạn multipart (spring.servlet.multipart.max-file-size / max-request-size). */
+    REQ_008("REQ_008", HttpStatus.PAYLOAD_TOO_LARGE, "Payload Too Large"),
     SYS_001("SYS_001", HttpStatus.INTERNAL_SERVER_ERROR, "Internal Server Error"),
     /** Service phụ thuộc (identity, ...) lỗi / không gọi được. */
     SYS_002("SYS_002", HttpStatus.BAD_GATEWAY, "Bad Gateway"),
