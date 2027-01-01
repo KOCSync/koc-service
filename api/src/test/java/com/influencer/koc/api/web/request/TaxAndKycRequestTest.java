@@ -9,7 +9,6 @@ import com.influencer.koc.core.domain.exception.KocProfileNotFoundException;
 import com.influencer.koc.core.domain.exception.KycGatewayException;
 import com.influencer.koc.core.domain.exception.TaxProfileNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -99,12 +98,112 @@ class TaxAndKycRequestTest extends ApiWebMvcTestBase {
                     .andExpectAll(badRequest("REQ_003"));
         }
 
-        @Disabled("BUG: taxCode/idNumber không kiểm định dạng (MST 10/13 số, CCCD 12 số) — chuỗi chữ vẫn được lưu")
+        @ParameterizedTest(name = "[{index}] taxCode={0}")
+        @ValueSource(strings = {"0312345678", "0312345678-001", "079212345678", "0000000000", "0000000000-000"})
+        void taxCodeHopLe10So_10Cong3_12So(String taxCode) throws Exception {
+            mvc.perform(put(MINE).with(koc(user)).contentType(JSON).content("{\"taxCode\":\"" + taxCode + "\"}"))
+                    .andExpect(status().isOk());
+            verify(taxUseCase).upsertMine(kocId, new ManageTaxProfileUseCase.UpsertCommand(taxCode, null, null));
+        }
+
+        @ParameterizedTest(name = "[{index}] taxCode={0}")
+        @ValueSource(strings = {
+                "abc", "123", "031234567", // 9 số
+                "03123456789", // 11 số
+                "0312345678001", // 13 số liền, thiếu '-'
+                "0792123456789", // 13 số
+                "0312345678-01", "0312345678-0001", "0312345678-", "-001",
+                "0312345678_001", "0312345678 001", "031 234 5678", "03123A5678",
+                "0312345678-00a", "079212345678-001", // 12 số + hậu tố
+                "\uFF10\uFF13\uFF11\uFF12\uFF13\uFF14\uFF15\uFF16\uFF17\uFF18", // chữ số full-width
+                "+312345678", "-312345678"})
+        void taxCodeSaiDinhDangThi400Req001(String taxCode) throws Exception {
+            mvc.perform(put(MINE).with(koc(user)).contentType(JSON).content("{\"taxCode\":\"" + taxCode + "\"}"))
+                    .andExpectAll(badRequest("REQ_001"))
+                    .andExpect(jsonPath("$.errors.taxCode").value(org.hamcrest.Matchers.containsString("Mã số thuế")));
+            verifyNoInteractions(taxUseCase);
+        }
+
+        @Test
+        void taxCodeSo_khongPhaiChuoi_duocJacksonEpThanhChuoi() throws Exception {
+            // Jackson mặc định ép số JSON → String; 10 chữ số vẫn hợp lệ, số ngắn thì bị regex chặn.
+            mvc.perform(put(MINE).with(koc(user)).contentType(JSON).content("{\"taxCode\":3123456789}"))
+                    .andExpect(status().isOk());
+            mvc.perform(put(MINE).with(koc(user)).contentType(JSON).content("{\"taxCode\":123}"))
+                    .andExpectAll(badRequest("REQ_001"));
+        }
+
+        @ParameterizedTest(name = "[{index}] idNumber={0}")
+        @ValueSource(strings = {"079212345678", "000000000000", "999999999999"})
+        void idNumberHopLe12So(String idNumber) throws Exception {
+            mvc.perform(put(MINE).with(koc(user)).contentType(JSON).content("{\"idNumber\":\"" + idNumber + "\"}"))
+                    .andExpect(status().isOk());
+            verify(taxUseCase).upsertMine(kocId, new ManageTaxProfileUseCase.UpsertCommand(null, idNumber, null));
+        }
+
+        @ParameterizedTest(name = "[{index}] idNumber={0}")
+        @ValueSource(strings = {
+                "12", "ABCDEFGHIJKL", "07921234567", // 11 số
+                "0792123456789", // 13 số
+                "079 212 345 678", "079-212-345-678", "07921234567a", "079212345678\\n1",
+                "\uFF10\uFF17\uFF19\uFF12\uFF11\uFF12\uFF13\uFF14\uFF15\uFF16\uFF17\uFF18"})
+        void idNumberSaiDinhDangThi400Req001(String idNumber) throws Exception {
+            mvc.perform(put(MINE).with(koc(user)).contentType(JSON).content("{\"idNumber\":\"" + idNumber + "\"}"))
+                    .andExpectAll(badRequest("REQ_001"))
+                    .andExpect(jsonPath("$.errors.idNumber").value("Số CCCD phải gồm đúng 12 chữ số"));
+            verifyNoInteractions(taxUseCase);
+        }
+
+        @Test
+        void loiDinhDangKhongEchoLaiSoCccd() throws Exception {
+            mvc.perform(put(MINE).with(koc(user)).contentType(JSON).content("{\"idNumber\":\"07921234567\"}"))
+                    .andExpectAll(badRequest("REQ_001"))
+                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
+                            .string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("07921234567"))));
+        }
+
+        @Test
+        void trimHaiDauTruocKhiKiem_vaTruyenGiaTriDaTrim() throws Exception {
+            mvc.perform(put(MINE).with(koc(user)).contentType(JSON)
+                            .content("{\"taxCode\":\"  0312345678-001 \",\"idNumber\":\"\\t079212345678\\n\"}"))
+                    .andExpect(status().isOk());
+            verify(taxUseCase).upsertMine(kocId,
+                    new ManageTaxProfileUseCase.UpsertCommand("0312345678-001", "079212345678", null));
+        }
+
         @ParameterizedTest
-        @CsvSource(delimiter = '|', value = {"taxCode|abc", "taxCode|123", "idNumber|12", "idNumber|ABCDEFGHIJKL"})
-        void taxCodeIdNumberSaiDinhDangThi400(String field, String value) throws Exception {
-            mvc.perform(put(MINE).with(koc(user)).contentType(JSON).content("{\"" + field + "\":\"" + value + "\"}"))
-                    .andExpect(status().isBadRequest());
+        @ValueSource(strings = {"", " ", "   ", "\\t"})
+        void blankLaGiuNguyen_khongBaoLoi(String blank) throws Exception {
+            mvc.perform(put(MINE).with(koc(user)).contentType(JSON)
+                            .content("{\"taxCode\":\"" + blank + "\",\"idNumber\":\"" + blank + "\"}"))
+                    .andExpect(status().isOk());
+            verify(taxUseCase).upsertMine(kocId, new ManageTaxProfileUseCase.UpsertCommand(null, null, null));
+        }
+
+        @Test
+        void nullTuongMinhLaGiuNguyen() throws Exception {
+            mvc.perform(put(MINE).with(koc(user)).contentType(JSON)
+                            .content("{\"taxCode\":null,\"idNumber\":null,\"taxResident\":false}"))
+                    .andExpect(status().isOk());
+            verify(taxUseCase).upsertMine(kocId, new ManageTaxProfileUseCase.UpsertCommand(null, null, false));
+        }
+
+        @Test
+        void caHaiFieldSaiThiTraLoiChoCaHai() throws Exception {
+            mvc.perform(put(MINE).with(koc(user)).contentType(JSON).content("{\"taxCode\":\"x\",\"idNumber\":\"y\"}"))
+                    .andExpectAll(badRequest("REQ_001"))
+                    .andExpect(jsonPath("$.errors.taxCode").exists())
+                    .andExpect(jsonPath("$.errors.idNumber").exists());
+            verifyNoInteractions(taxUseCase);
+        }
+
+        @Test
+        void mstDungNhungCccdSaiThiVan400() throws Exception {
+            mvc.perform(put(MINE).with(koc(user)).contentType(JSON)
+                            .content("{\"taxCode\":\"0312345678\",\"idNumber\":\"123\"}"))
+                    .andExpectAll(badRequest("REQ_001"))
+                    .andExpect(jsonPath("$.errors.taxCode").doesNotExist());
+            verifyNoInteractions(taxUseCase);
         }
 
         @Test

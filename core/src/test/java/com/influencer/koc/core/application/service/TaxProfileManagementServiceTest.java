@@ -57,12 +57,65 @@ class TaxProfileManagementServiceTest {
     }
 
     @Test
-    void daKyC_idNumberKhopNormKhac_pass() {
+    void daKyC_idNumberCoKhoangTrangHaiDau_trimRoiSo_pass() {
         givenVerifiedRecord();
 
-        TaxProfile result = service().upsertMine(KOC_ID, new UpsertCommand(null, "012 345-678 901", null));
+        TaxProfile result = service().upsertMine(KOC_ID, new UpsertCommand(null, "  012345678901\t", null));
 
-        assertThat(result.getIdNumber()).isEqualTo("012 345-678 901");
+        assertThat(result.getIdNumber()).isEqualTo(VERIFIED_ID_NUMBER); // lưu bản đã trim
+    }
+
+    @Test
+    void idNumberCoKhoangTrangHoacGachOGiua_400_khongGoiKyc() {
+        givenVerifiedRecord();
+        kycGateway.calls = 0;
+
+        for (String bad : List.of("012 345-678 901", "012-345-678-901", "01234567890", "0123456789012", "01234567890A")) {
+            assertThatThrownBy(() -> service().upsertMine(KOC_ID, new UpsertCommand(null, bad, null)))
+                    .isInstanceOf(BadRequestException.class)
+                    .hasMessage("Số CCCD phải gồm đúng 12 chữ số");
+        }
+        assertThat(kycGateway.calls).isZero(); // sai định dạng chặn trước khi so KYC
+        assertThat(taxRepo.saved).isNull();
+        assertThat(auditLog.logs).isEmpty();
+    }
+
+    @Test
+    void taxCodeHopLe_trimVaLuu() {
+        for (String ok : List.of("0312345678", " 0312345678-001 ", "012345678901")) {
+            TaxProfile result = service().upsertMine(KOC_ID, new UpsertCommand(ok, null, null));
+            assertThat(result.getTaxCode()).isEqualTo(ok.strip());
+        }
+    }
+
+    @Test
+    void taxCodeSaiDinhDang_400_khongGhiDe() {
+        for (String bad : List.of("88888888", "0312345678001", "0312345678-01", "031234567a", "03123 45678")) {
+            assertThatThrownBy(() -> service().upsertMine(KOC_ID, new UpsertCommand(bad, null, null)))
+                    .isInstanceOf(BadRequestException.class)
+                    .hasMessageStartingWith("Mã số thuế phải gồm")
+                    .hasMessageNotContaining(bad);
+        }
+        assertThat(taxRepo.saved).isNull();
+    }
+
+    @Test
+    void taxCodeSai_duCccdDung_van400() {
+        assertThatThrownBy(() -> service().upsertMine(KOC_ID, new UpsertCommand("abc", VERIFIED_ID_NUMBER, true)))
+                .isInstanceOf(BadRequestException.class);
+        assertThat(taxRepo.saved).isNull();
+    }
+
+    @Test
+    void blankLaGiuNguyenGiaTriCu() {
+        service().upsertMine(KOC_ID, new UpsertCommand("0312345678", "012345678901", true));
+
+        TaxProfile result = service().upsertMine(KOC_ID, new UpsertCommand("   ", "", false));
+
+        assertThat(result.getTaxCode()).isEqualTo("0312345678");
+        assertThat(result.getIdNumber()).isEqualTo("012345678901");
+        assertThat(result.getTaxResident()).isFalse();
+        assertThat(auditLog.logs.get(1).getPayloadSummary()).contains("hasTaxCode\":\"false");
     }
 
     @Test
@@ -79,9 +132,9 @@ class TaxProfileManagementServiceTest {
     void daKyC_idNumberNull_khongSo_pass() {
         givenVerifiedRecord();
 
-        TaxProfile result = service().upsertMine(KOC_ID, new UpsertCommand("88888888", null, true));
+        TaxProfile result = service().upsertMine(KOC_ID, new UpsertCommand("0312345678", null, true));
 
-        assertThat(result.getTaxCode()).isEqualTo("88888888");
+        assertThat(result.getTaxCode()).isEqualTo("0312345678");
         assertThat(result.getTaxResident()).isTrue();
     }
 
@@ -150,8 +203,10 @@ class TaxProfileManagementServiceTest {
 
     private static final class FakeKycGateway implements KycGatewayPort {
         KycRecord record;
+        int calls;
 
         @Override public Optional<KycRecord> getRecord(UUID kocId) {
+            calls++;
             return Optional.ofNullable(record);
         }
         @Override public KycRecord verify(UUID kocId, UUID userId, byte[] frontImage,

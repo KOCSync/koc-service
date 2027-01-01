@@ -10,6 +10,7 @@ import com.influencer.koc.core.domain.model.KocAuditEventType;
 import com.influencer.koc.core.domain.model.KocAuditLog;
 import com.influencer.koc.core.domain.model.TaxProfile;
 import com.influencer.koc.core.domain.util.DocumentHash;
+import com.influencer.koc.core.domain.util.TaxIdentifiers;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -43,19 +44,24 @@ public class TaxProfileManagementService implements ManageTaxProfileUseCase {
 
     @Override
     public TaxProfile upsertMine(UUID kocId, UpsertCommand command) {
-        if (command.idNumber() != null && !command.idNumber().isBlank()) {
-            assertMatchesVerifiedDocument(kocId, command.idNumber());
+        // Trim trước khi kiểm định dạng; blank → null = giữ nguyên (patch).
+        String taxCode = TaxIdentifiers.normalize(command.taxCode());
+        String idNumber = TaxIdentifiers.normalize(command.idNumber());
+        TaxIdentifiers.requireValidTaxCode(taxCode);
+        TaxIdentifiers.requireValidIdNumber(idNumber);
+        if (idNumber != null) {
+            assertMatchesVerifiedDocument(kocId, idNumber);
         }
         Optional<TaxProfile> existing = repository.findByKocId(kocId);
         TaxProfile taxProfile = existing.orElseGet(() -> TaxProfile.createEmpty(kocId));
-        taxProfile.applyPatch(command.taxCode(), command.idNumber(), command.taxResident());
+        taxProfile.applyPatch(taxCode, idNumber, command.taxResident());
         TaxProfile saved = repository.save(taxProfile);
         auditLog.append(KocAuditLog.append(kocId,
                 KocAuditLog.ENTITY_TAX_PROFILE, saved.getKocId(),
                 KocAuditEventType.TAX_PROFILE_SAVED,
                 existing.isPresent() ? "EXISTED" : null, "SAVED", kocId,
-                KocAuditLog.json("hasTaxCode", command.taxCode() != null && !command.taxCode().isBlank(),
-                        "hasIdNumber", command.idNumber() != null && !command.idNumber().isBlank()),
+                KocAuditLog.json("hasTaxCode", taxCode != null,
+                        "hasIdNumber", idNumber != null),
                 java.time.Instant.now()));
         return saved;
     }
