@@ -19,11 +19,20 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.NoHandlerFoundException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
@@ -64,9 +73,67 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler({HttpMessageNotReadableException.class,
             MissingServletRequestParameterException.class,
-            MethodArgumentTypeMismatchException.class})
+            MissingServletRequestPartException.class,
+            MissingRequestHeaderException.class,
+            MethodArgumentTypeMismatchException.class,
+            MultipartException.class})
     public ResponseEntity<ErrorResponse> handleMalformed(Exception ex, HttpServletRequest request) {
         return build(ErrorCode.REQ_002, "Malformed request: " + request.getRequestURI(), null);
+    }
+
+    /** Lớp con của MultipartException — tách riêng để client biết lỗi do file quá lớn. */
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ErrorResponse> handleMaxUpload(MaxUploadSizeExceededException ex) {
+        return build(ErrorCode.REQ_008, "File tải lên vượt quá dung lượng cho phép", null);
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ErrorResponse> handleMethodNotSupported(HttpRequestMethodNotSupportedException ex) {
+        ResponseEntity<ErrorResponse> response = build(ErrorCode.REQ_005, "Method " + ex.getMethod() + " không được hỗ trợ", null);
+        if (ex.getSupportedHttpMethods() == null || ex.getSupportedHttpMethods().isEmpty()) {
+            return response;
+        }
+        return ResponseEntity.status(response.getStatusCode())
+                .allow(ex.getSupportedHttpMethods().toArray(org.springframework.http.HttpMethod[]::new))
+                .body(response.getBody());
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<ErrorResponse> handleMediaTypeNotSupported(HttpMediaTypeNotSupportedException ex) {
+        return build(ErrorCode.REQ_006, "Content-Type không được hỗ trợ: " + ex.getContentType(), null);
+    }
+
+    @ExceptionHandler({NoResourceFoundException.class, NoHandlerFoundException.class})
+    public ResponseEntity<ErrorResponse> handleNoRoute(Exception ex, HttpServletRequest request) {
+        return build(ErrorCode.REQ_007, "Không tìm thấy đường dẫn: " + request.getRequestURI(), null);
+    }
+
+    /** Giữ status + reason của ResponseStatusException (không rơi vào SYS_001). */
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<ErrorResponse> handleResponseStatus(ResponseStatusException ex) {
+        int status = ex.getStatusCode().value();
+        ErrorCode mapped = switch (status) {
+            case 400 -> ErrorCode.REQ_003;
+            case 403 -> ErrorCode.KOC_002;
+            case 404 -> ErrorCode.KOC_001;
+            case 405 -> ErrorCode.REQ_005;
+            case 409 -> ErrorCode.KOC_003;
+            case 415 -> ErrorCode.REQ_006;
+            case 422 -> ErrorCode.REQ_004;
+            case 502 -> ErrorCode.SYS_002;
+            case 503 -> ErrorCode.SYS_003;
+            case 504 -> ErrorCode.SYS_004;
+            default -> null;
+        };
+        String message = ex.getReason() != null ? ex.getReason() : ex.getMessage();
+        if (mapped != null) {
+            return build(mapped, message, null);
+        }
+        HttpStatus resolved = HttpStatus.resolve(status);
+        String code = status >= 500 ? ErrorCode.SYS_001.getCode() : ErrorCode.REQ_003.getCode();
+        ErrorResponse body = new ErrorResponse(LocalDateTime.now(), code, status,
+                resolved != null ? resolved.getReasonPhrase() : "Error", message, null);
+        return ResponseEntity.status(ex.getStatusCode()).headers(ex.getHeaders()).body(body);
     }
 
     @ExceptionHandler(AccessDeniedException.class)

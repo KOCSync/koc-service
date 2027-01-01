@@ -4,6 +4,7 @@ import com.influencer.koc.core.application.service.KocProfileManagementService;
 import com.influencer.koc.core.application.port.out.KocProfileRepositoryPort;
 import com.influencer.koc.core.application.port.out.KycGatewayPort;
 import com.influencer.koc.core.application.port.out.SocialAccountRepositoryPort;
+import com.influencer.koc.core.domain.exception.BadRequestException;
 import com.influencer.koc.core.domain.exception.KocProfileNotFoundException;
 import com.influencer.koc.core.domain.exception.OperationNotPermittedException;
 import org.springframework.beans.factory.annotation.Value;
@@ -131,16 +132,30 @@ public class InternalProfileController {
                                                 @RequestHeader(name = "X-Internal-Secret", required = false)
                                                 String secret) {
         assertSecret(secret);
+        // passed bắt buộc true/false: thiếu hoặc sai không được hiểu ngầm là FAIL (trừ điểm oan).
+        String rawPassed = body.get("passed");
+        boolean passed;
+        if (rawPassed != null && "true".equalsIgnoreCase(rawPassed.trim())) {
+            passed = true;
+        } else if (rawPassed != null && "false".equalsIgnoreCase(rawPassed.trim())) {
+            passed = false;
+        } else {
+            throw new BadRequestException("passed bắt buộc và phải là true/false");
+        }
+        // engagementRate tuỳ chọn (rỗng = không có); có gửi thì phải là số thập phân hợp lệ.
         java.math.BigDecimal rate = null;
         String raw = body.get("engagementRate");
         if (raw != null && !raw.isBlank()) {
             try {
                 rate = new java.math.BigDecimal(raw.trim());
-            } catch (NumberFormatException ignored) {
-                rate = null;
+            } catch (NumberFormatException e) {
+                throw new BadRequestException("engagementRate phải là số thập phân hợp lệ (dấu chấm)");
+            }
+            // Chặn số mũ khổng lồ (vd. 1e999999999) — phép chia scale 2 ở domain sẽ treo CPU/RAM.
+            if (rate.precision() - rate.scale() > 18 || rate.scale() > 18) {
+                throw new BadRequestException("engagementRate vượt giới hạn cho phép");
             }
         }
-        boolean passed = Boolean.parseBoolean(body.getOrDefault("passed", "false"));
         var profile = profileManagement.updateReputation(kocId, rate, passed);
         return Map.of(
                 "kocId", profile.getId().toString(),

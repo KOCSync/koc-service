@@ -115,12 +115,13 @@ class SocialAccountRequestTest extends ApiWebMvcTestBase {
             verifyNoInteractions(socialUseCase);
         }
 
-        @org.junit.jupiter.api.Disabled("BUG: platform dạng số (1) được Jackson hiểu là ordinal enum → tạo tài khoản "
-                + "FACEBOOK thay vì báo lỗi; cần FAIL_ON_NUMBERS_FOR_ENUMS")
         @Test
         void platformDangSoThi400() throws Exception {
             mvc.perform(post(BASE).with(koc(user)).contentType(JSON).content("{\"platform\":1,\"handle\":\"a\"}"))
                     .andExpectAll(badRequest("REQ_002"));
+            mvc.perform(post(BASE).with(koc(user)).contentType(JSON).content("{\"platform\":0,\"handle\":\"a\"}"))
+                    .andExpectAll(badRequest("REQ_002"));
+            verifyNoInteractions(socialUseCase);
         }
 
         @Test

@@ -71,7 +71,25 @@ public class SecurityConfig {
      */
     @Bean
     public JwtDecoder jwtDecoder() {
-        return NimbusJwtDecoder.withJwkSetUri(jwkSetUri).build();
+        NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(jwkSetUri).build();
+        decoder.setJwtValidator(new org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator<>(
+                org.springframework.security.oauth2.jwt.JwtValidators.createDefault(), SecurityConfig::requireUuidSubject));
+        return decoder;
+    }
+
+    /** Thiếu sub hoặc sub không phải UUID → token không hợp lệ (401), không để controller nổ 500. */
+    static org.springframework.security.oauth2.core.OAuth2TokenValidatorResult requireUuidSubject(
+            org.springframework.security.oauth2.jwt.Jwt jwt) {
+        String sub = jwt.getSubject();
+        try {
+            if (sub != null && java.util.UUID.fromString(sub).toString().equalsIgnoreCase(sub)) {
+                return org.springframework.security.oauth2.core.OAuth2TokenValidatorResult.success();
+            }
+        } catch (IllegalArgumentException ignored) {
+            // rơi xuống failure
+        }
+        return org.springframework.security.oauth2.core.OAuth2TokenValidatorResult.failure(
+                new org.springframework.security.oauth2.core.OAuth2Error("invalid_token", "sub phải là UUID", null));
     }
 
     /** Claim "role" (koc/admin/...) -> authority ROLE_KOC/ROLE_ADMIN cho @PreAuthorize. */

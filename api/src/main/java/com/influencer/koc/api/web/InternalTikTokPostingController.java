@@ -41,7 +41,7 @@ public class InternalTikTokPostingController {
         byte[] actual = supplied == null ? new byte[0] : supplied.getBytes(StandardCharsets.UTF_8);
         if (!MessageDigest.isEqual(secret, actual)) throw new OperationNotPermittedException("Invalid internal secret");
         if (request == null || request.kocId() == null || request.accountId() == null || request.post() == null) {
-            throw new IllegalArgumentException("Missing posting request fields");
+            throw new BadRequestException("Thiếu kocId/accountId/post");
         }
         try {
             return ResponseEntity.ok(new InitResponse(
