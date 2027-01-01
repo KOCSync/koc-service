@@ -10,7 +10,6 @@ import com.influencer.koc.core.domain.exception.SocialAccountNotFoundException;
 import com.influencer.koc.core.domain.model.PlatformType;
 import com.influencer.koc.core.domain.util.DocumentHash;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -252,8 +251,6 @@ class InternalEndpointsRequestTest extends ApiWebMvcTestBase {
                     .andExpectAll(notFound("KOC_001"));
         }
 
-        @Disabled("BUG: thiếu field passed ({}), hoặc passed không phải true/false (\"yes\", \"1\") bị hiểu là FAIL → "
-                + "trừ 0.5 điểm uy tín thay vì báo 400")
         @ParameterizedTest
         @ValueSource(strings = {"{}", "{\"passed\":\"yes\"}", "{\"passed\":\"1\"}", "{\"passed\":null}", "{\"engagementRate\":\"5\"}"})
         void passedThieuHoacSaiThi400(String body) throws Exception {
@@ -261,13 +258,35 @@ class InternalEndpointsRequestTest extends ApiWebMvcTestBase {
             verify(profileManagement, never()).updateReputation(any(), any(), anyBoolean());
         }
 
-        @Disabled("BUG: engagementRate sai định dạng (\"abc\", \"1,5\") bị nuốt thành null (điểm mặc định) thay vì 400")
         @ParameterizedTest
         @ValueSource(strings = {"abc", "1,5", "NaN"})
         void engagementRateSaiDinhDangThi400(String rate) throws Exception {
             mvc.perform(withSecret(put(URL, kocId)).contentType(JSON)
                             .content("{\"engagementRate\":\"" + rate + "\",\"passed\":\"true\"}"))
                     .andExpect(status().isBadRequest());
+            verify(profileManagement, never()).updateReputation(any(), any(), anyBoolean());
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"1e999999999", "12345678901234567890", "0.0000000000000000001"})
+        void engagementRateVuotGioiHanThi400Req003(String rate) throws Exception {
+            mvc.perform(withSecret(put(URL, kocId)).contentType(JSON)
+                            .content("{\"engagementRate\":\"" + rate + "\",\"passed\":true}"))
+                    .andExpectAll(badRequest("REQ_003"));
+            verify(profileManagement, never()).updateReputation(any(), any(), anyBoolean());
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"{\"passed\":\"TRUE\"}", "{\"passed\":\" true \"}", "{\"passed\":true,\"engagementRate\":\"\"}"})
+        void passedKhongPhanBietHoaThuongVaRateRongLaNull(String body) throws Exception {
+            mvc.perform(withSecret(put(URL, kocId)).contentType(JSON).content(body)).andExpect(status().isOk());
+            verify(profileManagement).updateReputation(kocId, null, true);
+        }
+
+        @Test
+        void passedSaiTraMaReq003() throws Exception {
+            mvc.perform(withSecret(put(URL, kocId)).contentType(JSON).content("{\"passed\":\"yes\"}"))
+                    .andExpectAll(badRequest("REQ_003"));
         }
 
         @Test
@@ -340,14 +359,16 @@ class InternalEndpointsRequestTest extends ApiWebMvcTestBase {
                     .content(valid.replace("\"durationSeconds\":30", "\"durationSeconds\":\"ba muoi\""))).andExpectAll(badRequest("REQ_002"));
             mvc.perform(withSecret(post(URL)).contentType(JSON)
                     .content(valid.replace("\"photo\":false", "\"photo\":\"khong\""))).andExpectAll(badRequest("REQ_002"));
+            mvc.perform(withSecret(post(URL)).contentType(JSON)
+                    .content(valid.replace("\"durationSeconds\":30", "\"durationSeconds\":30.5"))).andExpectAll(badRequest("REQ_002"));
             verifyNoInteractions(tiktokPosting);
         }
 
-        @Disabled("BUG: thiếu kocId/accountId/post → controller ném IllegalArgumentException → 500 SYS_001, mong đợi 400")
         @ParameterizedTest
         @ValueSource(strings = {"{}", "{\"kocId\":null}", "{\"accountId\":\"00000000-0000-0000-0000-000000000001\"}"})
         void thieuFieldBatBuocThi400(String body) throws Exception {
-            mvc.perform(withSecret(post(URL)).contentType(JSON).content(body)).andExpect(status().isBadRequest());
+            mvc.perform(withSecret(post(URL)).contentType(JSON).content(body)).andExpectAll(badRequest("REQ_003"));
+            verifyNoInteractions(tiktokPosting);
         }
 
         @Test

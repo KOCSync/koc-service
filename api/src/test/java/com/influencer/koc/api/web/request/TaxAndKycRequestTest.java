@@ -191,15 +191,13 @@ class TaxAndKycRequestTest extends ApiWebMvcTestBase {
             verify(kycSession).verify(eq(user), any(), isNull(), any());
         }
 
-        @Disabled("BUG: thiếu part front_image/selfie_image → MissingServletRequestPartException rơi vào handler "
-                + "Throwable → 500 SYS_001, mong đợi 400 REQ_002")
         @Test
         void verifyThieuAnhBatBuocThi400() throws Exception {
             mvc.perform(multipart(BASE + "/verify").file(selfie).with(koc(user))).andExpect(status().isBadRequest());
-            mvc.perform(multipart(BASE + "/verify").file(front).with(koc(user))).andExpect(status().isBadRequest());
+            mvc.perform(multipart(BASE + "/verify").file(front).with(koc(user))).andExpectAll(badRequest("REQ_002"));
+            verifyNoInteractions(kycSession);
         }
 
-        @Disabled("BUG: POST /verify không phải multipart → MultipartException → 500 SYS_001, mong đợi 400/415")
         @Test
         void verifyKhongPhaiMultipartThi4xx() throws Exception {
             mvc.perform(post(BASE + "/verify").with(koc(user)).contentType(JSON).content("{}"))

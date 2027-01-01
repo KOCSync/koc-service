@@ -7,7 +7,6 @@ import com.influencer.koc.core.domain.exception.KocProfileNotFoundException;
 import com.influencer.koc.core.domain.model.KocProfile;
 import com.influencer.koc.core.domain.model.PlatformType;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -33,6 +32,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -170,12 +170,16 @@ class KocProfileRequestTest extends ApiWebMvcTestBase {
             mvc.perform(post(BASE).with(koc()).contentType(JSON).content(VALID)).andExpectAll(error(409, "KOC_003"));
         }
 
-        @Disabled("BUG: baseRate âm (-1) vẫn được nhận và lưu — DTO không có @PositiveOrZero, domain không kiểm")
         @ParameterizedTest
         @ValueSource(strings = {"-1", "-0.01"})
         void baseRateAmPhaiBiTuChoi(String rate) throws Exception {
             mvc.perform(post(BASE).with(koc()).contentType(JSON).content("{\"fullName\":\"A\",\"baseRate\":" + rate + "}"))
-                    .andExpectAll(badRequest("REQ_001"));
+                    .andExpectAll(badRequest("REQ_001"))
+                    .andExpect(jsonPath("$.errors.baseRate").isNotEmpty());
+            mvc.perform(put(BASE + "/mine").with(koc()).contentType(JSON).content("{\"baseRate\":" + rate + "}"))
+                    .andExpectAll(badRequest("REQ_001"))
+                    .andExpect(jsonPath("$.errors.baseRate").isNotEmpty());
+            verify(profileManagement, never()).create(any(), any());
         }
 
         @Test
@@ -184,18 +188,22 @@ class KocProfileRequestTest extends ApiWebMvcTestBase {
                     .andExpect(status().isCreated());
         }
 
-        @Disabled("BUG: Content-Type text/plain rơi vào handler Throwable → 500 SYS_001, mong đợi 415")
         @Test
         void contentTypeKhongPhaiJsonThi415() throws Exception {
             mvc.perform(post(BASE).with(koc()).contentType(MediaType.TEXT_PLAIN).content(VALID))
-                    .andExpect(status().isUnsupportedMediaType());
+                    .andExpectAll(error(415, "REQ_006"));
         }
 
-        @Disabled("BUG: sai HTTP method (PATCH /koc-profiles) rơi vào handler Throwable → 500, mong đợi 405")
         @Test
         void saiMethodThi405() throws Exception {
             mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch(BASE).with(koc())
-                    .contentType(JSON).content(VALID)).andExpect(status().isMethodNotAllowed());
+                    .contentType(JSON).content(VALID)).andExpectAll(error(405, "REQ_005"))
+                    .andExpect(header().exists("Allow"));
+        }
+
+        @Test
+        void duongDanKhongTonTaiThi404Req007() throws Exception {
+            mvc.perform(get(BASE + "/khong-co/duong/dan").with(koc())).andExpectAll(error(404, "REQ_007"));
         }
     }
 
@@ -405,11 +413,17 @@ class KocProfileRequestTest extends ApiWebMvcTestBase {
                     .with(business())).andExpectAll(badRequest("REQ_002"));
         }
 
-        @Disabled("BUG: page âm / size<=0 → PageRequest.of ném IllegalArgumentException → 500 SYS_001, mong đợi 400")
         @ParameterizedTest
         @ValueSource(strings = {"page=-1", "size=0", "size=-5"})
         void phanTrangAmHoac0Thi400(String query) throws Exception {
-            mvc.perform(get(BASE + "/search?" + query).with(business())).andExpect(status().isBadRequest());
+            mvc.perform(get(BASE + "/search?" + query).with(business())).andExpectAll(badRequest("REQ_003"));
+            verify(kocQuery, never()).search(any(), anyInt(), anyInt());
+        }
+
+        @Test
+        void phanTrangBienHopLe() throws Exception {
+            mvc.perform(get(BASE + "/search?page=0&size=1").with(business())).andExpect(status().isOk());
+            verify(kocQuery).search(any(), eq(0), eq(1));
         }
 
         @Test

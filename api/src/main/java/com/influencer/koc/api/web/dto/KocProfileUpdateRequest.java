@@ -1,6 +1,7 @@
 package com.influencer.koc.api.web.dto;
 
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
@@ -11,7 +12,7 @@ public record KocProfileUpdateRequest(
         String bio,
         @Size(max = 255, message = "category tối đa 255 ký tự") String category,
         @Size(max = 255, message = "location tối đa 255 ký tự") String location,
-        BigDecimal baseRate,
+        @PositiveOrZero(message = "baseRate không được âm") BigDecimal baseRate,
         String demographics,
         @Size(max = 500, message = "avatarUrl tối đa 500 ký tự")
         @Pattern(regexp = "^(https?://.+)?$",
