@@ -11,7 +11,7 @@ import org.springframework.context.annotation.Configuration;
  *   <li>số thập phân (1.5) cho field int/long → 400 thay vì bị cắt thành 1;</li>
  *   <li>enum gửi dạng số thứ tự (0, 1) → 400 thay vì map ngầm theo ordinal.</li>
  * </ul>
- * Không đổi việc ép số/boolean → String (các endpoint internal đang dựa vào).
+ * Chặn số/boolean → String nằm ở {@link StrictJsonMvcConfig} (chỉ converter MVC).
  */
 @Configuration
 public class JacksonRequestConfig {

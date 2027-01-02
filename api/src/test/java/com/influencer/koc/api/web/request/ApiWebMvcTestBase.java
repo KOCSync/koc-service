@@ -74,7 +74,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * thật: PlatformApiPort là mock.</p>
  */
 @WebMvcTest
-@Import({ApiWebMvcTestBase.Wiring.class, com.influencer.koc.api.web.JacksonRequestConfig.class})
+@Import({ApiWebMvcTestBase.Wiring.class, com.influencer.koc.api.web.JacksonRequestConfig.class,
+        com.influencer.koc.api.web.StrictJsonMvcConfig.class})
 @TestPropertySource(properties = {
         "app.security.jwk-set-uri=http://127.0.0.1:1/never-called/jwks.json",
         "app.security.allowed-origins=http://localhost:5173",

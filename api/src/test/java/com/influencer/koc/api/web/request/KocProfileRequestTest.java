@@ -119,6 +119,15 @@ class KocProfileRequestTest extends ApiWebMvcTestBase {
             verifyNoInteractions(profileManagement);
         }
 
+        /** Số/boolean vào field String → 400 REQ_002, không tự đổi 123 thành "123". */
+        @ParameterizedTest
+        @ValueSource(strings = {"{\"fullName\":123}", "{\"fullName\":1.5}", "{\"fullName\":true}",
+                "{\"fullName\":\"A\",\"bio\":false}", "{\"fullName\":\"A\",\"demographics\":0}"})
+        void soHoacBoolVaoFieldChuoiThi400Req002(String body) throws Exception {
+            mvc.perform(post(BASE).with(koc()).contentType(JSON).content(body)).andExpectAll(badRequest("REQ_002"));
+            verifyNoInteractions(profileManagement);
+        }
+
         @ParameterizedTest
         @ValueSource(strings = {"{}", "{\"fullName\":null}", "{\"fullName\":\"\"}", "{\"fullName\":\"   \"}",
                 "{\"bio\":\"chi co bio\"}"})

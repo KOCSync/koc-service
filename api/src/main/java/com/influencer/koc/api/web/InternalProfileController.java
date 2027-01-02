@@ -128,14 +128,20 @@ public class InternalProfileController {
      */
     @PutMapping("/koc-profiles/{kocId}/reputation")
     public Map<String, Object> updateReputation(@PathVariable UUID kocId,
-                                                @RequestBody Map<String, String> body,
+                                                @RequestBody Map<String, Object> body,
                                                 @RequestHeader(name = "X-Internal-Secret", required = false)
                                                 String secret) {
         assertSecret(secret);
         // passed bắt buộc true/false: thiếu hoặc sai không được hiểu ngầm là FAIL (trừ điểm oan).
-        String rawPassed = body.get("passed");
+        // content-service (KocReputationAdapter) gửi passed là boolean JSON và engagementRate là chuỗi;
+        // vẫn nhận chuỗi "true"/"false" và số JSON cho engagementRate. Body là Map<String, Object> nên
+        // không đi qua luật chặn số/boolean → String của StrictJsonMvcConfig.
+        Object passedValue = body.get("passed");
+        String rawPassed = scalarText(passedValue, "passed bắt buộc và phải là true/false");
         boolean passed;
-        if (rawPassed != null && "true".equalsIgnoreCase(rawPassed.trim())) {
+        if (passedValue instanceof Boolean b) {
+            passed = b;
+        } else if (rawPassed != null && "true".equalsIgnoreCase(rawPassed.trim())) {
             passed = true;
         } else if (rawPassed != null && "false".equalsIgnoreCase(rawPassed.trim())) {
             passed = false;
@@ -144,7 +150,11 @@ public class InternalProfileController {
         }
         // engagementRate tuỳ chọn (rỗng = không có); có gửi thì phải là số thập phân hợp lệ.
         java.math.BigDecimal rate = null;
-        String raw = body.get("engagementRate");
+        Object rateValue = body.get("engagementRate");
+        if (rateValue instanceof Boolean) {
+            throw new BadRequestException("engagementRate phải là số thập phân hợp lệ (dấu chấm)");
+        }
+        String raw = scalarText(rateValue, "engagementRate phải là số thập phân hợp lệ (dấu chấm)");
         if (raw != null && !raw.isBlank()) {
             try {
                 rate = new java.math.BigDecimal(raw.trim());
@@ -160,6 +170,18 @@ public class InternalProfileController {
         return Map.of(
                 "kocId", profile.getId().toString(),
                 "reputationScore", profile.getReputationScore().toPlainString());
+    }
+
+    /** Giá trị vô hướng (chuỗi/số/boolean) → chuỗi; object/list → 400 REQ_002 (sai kiểu). null giữ null. */
+    private static String scalarText(Object value, String message) {
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof String || value instanceof Number || value instanceof Boolean) {
+            return value.toString();
+        }
+        throw new org.springframework.http.converter.HttpMessageNotReadableException(
+                message, (org.springframework.http.HttpInputMessage) null);
     }
 
     /**

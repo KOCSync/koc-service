@@ -162,11 +162,18 @@ class PayoutAccountRequestTest extends ApiWebMvcTestBase {
     }
 
     @Test
-    void soThayChoChuoiDuocJacksonEpKieuThanhChuoi() throws Exception {
-        // Jackson mặc định ép số → String; BIN 970436 dạng số vẫn hợp lệ.
+    void soThayChoChuoiThi400Req002_khongTuEpThanhChuoi() throws Exception {
+        // BIN/số tài khoản phải gửi dạng chuỗi (giữ số 0 đầu); số JSON không còn bị tự đổi thành chuỗi.
         mvc.perform(put(URL).with(koc(user)).contentType(JSON)
-                        .content("{\"bankBin\":970436,\"accountNumber\":123456789,\"accountHolderName\":\"NGUYEN VAN A\"}"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.accountNumber").value("123456789"));
+                        .content("{\"bankBin\":970436,\"accountNumber\":\"123456789\",\"accountHolderName\":\"NGUYEN VAN A\"}"))
+                .andExpectAll(badRequest("REQ_002"));
+        mvc.perform(put(URL).with(koc(user)).contentType(JSON)
+                        .content("{\"bankBin\":\"970436\",\"accountNumber\":123456789,\"accountHolderName\":\"NGUYEN VAN A\"}"))
+                .andExpectAll(badRequest("REQ_002"));
+        mvc.perform(put(URL).with(koc(user)).contentType(JSON)
+                        .content("{\"bankBin\":\"970436\",\"accountNumber\":\"123456789\",\"accountHolderName\":true}"))
+                .andExpectAll(badRequest("REQ_002"));
+        verify(payoutRepo, never()).save(any());
     }
 
     @ParameterizedTest
