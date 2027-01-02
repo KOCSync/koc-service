@@ -85,6 +85,15 @@ class TaxAndKycRequestTest extends ApiWebMvcTestBase {
             verifyNoInteractions(taxUseCase);
         }
 
+        /** MST/CCCD gửi dạng số JSON → 400 (số làm mất số 0 đầu), không tự đổi thành chuỗi. */
+        @ParameterizedTest
+        @ValueSource(strings = {"{\"taxCode\":3123456789}", "{\"taxCode\":312345678.9}", "{\"taxCode\":true}",
+                "{\"idNumber\":79212345678}", "{\"idNumber\":false}"})
+        void mstHoacCccdLaSoHoacBoolThi400Req002(String body) throws Exception {
+            mvc.perform(put(MINE).with(koc(user)).contentType(JSON).content(body)).andExpectAll(badRequest("REQ_002"));
+            verifyNoInteractions(taxUseCase);
+        }
+
         @Test
         void khongBodyThi400Req002() throws Exception {
             mvc.perform(put(MINE).with(koc(user)).contentType(JSON)).andExpectAll(badRequest("REQ_002"));
@@ -125,12 +134,15 @@ class TaxAndKycRequestTest extends ApiWebMvcTestBase {
         }
 
         @Test
-        void taxCodeSo_khongPhaiChuoi_duocJacksonEpThanhChuoi() throws Exception {
-            // Jackson mặc định ép số JSON → String; 10 chữ số vẫn hợp lệ, số ngắn thì bị regex chặn.
+        void taxCodeSo_khongPhaiChuoi_thi400Req002() throws Exception {
+            // Số JSON không còn bị tự đổi thành chuỗi (trước đây 3123456789 được nhận như "3123456789").
             mvc.perform(put(MINE).with(koc(user)).contentType(JSON).content("{\"taxCode\":3123456789}"))
-                    .andExpect(status().isOk());
+                    .andExpectAll(badRequest("REQ_002"));
             mvc.perform(put(MINE).with(koc(user)).contentType(JSON).content("{\"taxCode\":123}"))
-                    .andExpectAll(badRequest("REQ_001"));
+                    .andExpectAll(badRequest("REQ_002"));
+            mvc.perform(put(MINE).with(koc(user)).contentType(JSON).content("{\"taxCode\":\"3123456789\"}"))
+                    .andExpect(status().isOk());
+            verify(taxUseCase).upsertMine(eq(kocId), any());
         }
 
         @ParameterizedTest(name = "[{index}] idNumber={0}")

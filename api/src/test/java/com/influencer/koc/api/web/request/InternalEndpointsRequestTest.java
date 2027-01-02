@@ -233,6 +233,28 @@ class InternalEndpointsRequestTest extends ApiWebMvcTestBase {
             verify(profileManagement).updateReputation(kocId, null, false);
         }
 
+        /** Đúng payload content-service (KocReputationAdapter) gửi: passed boolean JSON, engagementRate chuỗi. */
+        @Test
+        void payloadThatCuaContentServiceVanNhan() throws Exception {
+            mvc.perform(withSecret(put(URL, kocId)).contentType(JSON).content("{\"engagementRate\":\"4.5\",\"passed\":true}"))
+                    .andExpect(status().isOk());
+            mvc.perform(withSecret(put(URL, kocId)).contentType(JSON).content("{\"engagementRate\":\"\",\"passed\":false}"))
+                    .andExpect(status().isOk());
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"{\"passed\":[true]}", "{\"passed\":true,\"engagementRate\":{}}",
+                "{\"passed\":true,\"engagementRate\":[1]}"})
+        void passedHoacRateLaObjectHoacListThi400Req002(String body) throws Exception {
+            mvc.perform(withSecret(put(URL, kocId)).contentType(JSON).content(body)).andExpectAll(badRequest("REQ_002"));
+        }
+
+        @Test
+        void engagementRateLaBooleanThi400() throws Exception {
+            mvc.perform(withSecret(put(URL, kocId)).contentType(JSON).content("{\"passed\":true,\"engagementRate\":true}"))
+                    .andExpectAll(badRequest("REQ_003"));
+        }
+
         @Test
         void khongBodyHoacJsonHongThi400() throws Exception {
             mvc.perform(withSecret(put(URL, kocId)).contentType(JSON)).andExpectAll(badRequest("REQ_002"));
